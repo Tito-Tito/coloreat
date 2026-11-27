@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Coloreat</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff;
+    --accent: #e4572e; --ok: #2a9d5c; --line: #e2ddd3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  body { display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 480px; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.5px; }
+  h1 span { background: linear-gradient(90deg,#e4572e,#f3a712,#29bf12,#00a5cf,#7b2cbf);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+  .stats b { color: var(--fg); }
+  .mission { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 12px; }
+  .mission .sw { width: 34px; height: 34px; border-radius: 10px; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); }
+  .mission .txt { font-size: 15px; line-height: 1.35; }
+  .mission .txt small { color: var(--muted); display: block; font-size: 12px; }
+  .timebar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .timebar i { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .1s linear; }
+  .stage { position: relative; border-radius: 16px; overflow: hidden; background: var(--card);
+    border: 1px solid var(--line); touch-action: manipulation; }
+  canvas#view { display: block; width: 100%; height: auto; cursor: crosshair; image-rendering: auto; }
+  .stage.shake { animation: shake .35s; }
+  @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(7px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(3px)} }
+  .float { position: absolute; pointer-events: none; font-weight: 800; font-size: 20px;
+    transform: translate(-50%,-50%); animation: up .8s ease-out forwards; text-shadow: 0 1px 3px rgba(0,0,0,.35); color: #fff; }
+  @keyframes up { to { transform: translate(-50%,-160%); opacity: 0; } }
+  .palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .chip { width: 38px; height: 38px; border-radius: 50%; position: relative; transition: transform .2s, opacity .3s;
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); }
+  .chip.gone { opacity: .22; transform: scale(.75); }
+  .chip.gone::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: var(--fg); }
+  .chip.keep { outline: 3px solid var(--fg); outline-offset: 2px; }
+  .chip.hint { animation: pulse .5s 3; }
+  @keyframes pulse { 50% { transform: scale(1.25); } }
+  .row { display: flex; gap: 8px; }
+  button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+    padding: 11px 14px; border-radius: 12px; cursor: pointer; flex: 1; }
+  button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  button:active { transform: scale(.97); }
+  .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center; padding: 20px; }
+  .overlay.show { display: flex; }
+  .overlay h2 { margin: 0; font-size: 28px; }
+  .overlay p { margin: 0; opacity: .9; }
+  .overlay button { flex: none; min-width: 160px; }
+  .help { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1><span>Coloreat</span></h1>
+    <div class="stats">
+      <div>레벨 <b id="lv">1</b></div>
+      <div>점수 <b id="score">0</b></div>
+      <div id="lives">❤️❤️❤️</div>
+    </div>
+  </header>
+
+  <div class="mission">
+    <div class="sw" id="keepSw"></div>
+    <div class="txt" id="missionTxt">이 색만 남기고 나머지 색을 전부 지우세요!<small>그림을 탭하면 그 색이 이미지 전체에서 사라집니다</small></div>
+  </div>
+  <div class="timebar"><i id="time"></i></div>
+
+  <div class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="overlay show" id="overlay">
+      <h2 id="ovTitle">색을 먹어치워라!</h2>
+      <p id="ovText">미션 색만 남기고, 다른 색을 탭해서 흑백으로 만드세요.<br>남겨야 할 색을 누르면 ❤️ 하나를 잃어요.</p>
+      <button class="primary" id="ovBtn">시작</button>
+    </div>
+  </div>
+
+  <div class="palette" id="palette"></div>
+
+  <div class="row">
+    <button id="hintBtn">💡 힌트</button>
+    <button id="uploadBtn">🖼️ 내 사진으로</button>
+    <button id="restartBtn">↺ 처음부터</button>
+  </div>
+  <input type="file" id="file" accept="image/*">
+  <p class="help">탭 한 번에 같은 색 영역이 이미지 전체에서 한꺼번에 지워집니다. 빠르게 연속으로 지우면 콤보 보너스! 내 사진을 올리면 사진의 주요 색을 자동으로 뽑아 문제를 만들어요.</p>
+</div>
+
+<script>
+(() => {
+  const W = 360;                       // working resolution (width)
+  const view = document.getElementById('view');
+  const ctx = view.getContext('2d', { willReadFrequently: true });
+  const $ = id => document.getElementById(id);
+
+  let H, src, labels, luma, palette, keep, out;
+  let state = { level: 1, score: 0, lives: 3, playing: false, timeLeft: 0, timeMax: 0, combo: 0, lastHit: 0, userImg: null };
+  let anims = [];                      // {label, x, y, t0}
+  let raf = 0;
+
+  // ---------- scene generation ----------
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  function hsl(h, s, l) { return `hsl(${h},${s}%,${l}%)`; }
+  function makeColors(n) {
+    // distinct hues, varied lightness so grayscale still reads
+    const base = rand(0, 360), cols = [];
+    for (let i = 0; i < n; i++) {
+      const h = (base + i * (360 / n) + rand(-10, 10)) % 360;
+      cols.push(hsl(Math.round(h), Math.round(rand(60, 85)), Math.round(rand(42, 68))));
+    }
+    return cols.sort(() => Math.random() - .5);
+  }
+
+  const scenes = [
+    function landscape(g, w, h, c) {
+      g.fillStyle = c[0]; g.fillRect(0, 0, w, h);                 // sky
+      g.fillStyle = c[1]; g.beginPath(); g.arc(w * rand(.2, .8), h * .22, w * .1, 0, 7); g.fill(); // sun
+      g.fillStyle = c[2]; g.beginPath(); g.moveTo(0, h * .62);
+      for (let x = 0; x <= w; x += w / 6) g.lineTo(x, h * rand(.3, .55));
+      g.lineTo(w, h * .62); g.lineTo(w, h); g.lineTo(0, h); g.fill();  // mountains
+      g.fillStyle = c[3 % c.length]; g.fillRect(0, h * .62, w, h * .38);  // ground
+      if (c[4]) { g.fillStyle = c[4]; g.fillRect(w * .55, h * .5, w * .22, h * .16);       // house
+        g.fillStyle = c[5] || c[1]; g.beginPath(); g.moveTo(w * .52, h * .5); g.lineTo(w * .66, h * .4); g.lineTo(w * .8, h * .5); g.fill(); }
+      if (c[6]) for (let i = 0; i < 4; i++) { const x = rand(.05, .45) * w; g.fillStyle = c[6]; g.beginPath(); g.arc(x, h * .62, w * .05, 0, 7); g.fill(); }
+      if (c[7]) { g.fillStyle = c[7]; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(rand(.1, .9) * w, h * rand(.08, .2), w * .09, w * .035, 0, 0, 7); g.fill(); } }
+    },
+    function fruits(g, w, h, c) {
+      g.fillStyle = c[0]; g.fillRect(0, 0, w, h);
+      g.fillStyle = c[1]; g.fillRect(0, h * .7, w, h * .3);         // table
+      for (let i = 2; i < c.length; i++) {
+        for (let k = 0; k < 2; k++) {
+          g.fillStyle = c[i]; g.beginPath();
+          g.arc(rand(.15, .85) * w, rand(.45, .75) * h, rand(.06, .12) * w, 0, 7); g.fill();
+        }
+      }
+    },
+    function abstract(g, w, h, c) {
+      g.fillStyle = c[0]; g.fillRect(0, 0, w, h);
+      for (let n = 0; n < 3; n++) for (let i = 1; i < c.length; i++) {
+        g.fillStyle = c[i]; g.beginPath();
+        const t = Math.random(), x = rand(0, w), y = rand(0, h), s = rand(.08, .22) * w;
+        if (t < .4) g.arc(x, y, s, 0, 7);
+        else if (t < .7) g.rect(x - s, y - s * .6, s * 2, s * 1.2);
+        else { g.moveTo(x, y - s); g.lineTo(x + s, y + s); g.lineTo(x - s, y + s); }
+        g.fill();
+      }
+    },
+    function stripes(g, w, h, c) {
+      const n = c.length * 2, ang = rand(-.5, .5);
+      g.save(); g.translate(w / 2, h / 2); g.rotate(ang);
+      for (let i = 0; i < n; i++) { g.fillStyle = c[i % c.length]; g.fillRect(-w, -h + i * (2 * h / n), 2 * w, 2 * h / n + 1); }
+      g.restore();
+      for (let i = 0; i < c.length; i++) { g.fillStyle = c[(i + 2) % c.length]; g.beginPath(); g.arc(rand(0, w), rand(0, h), rand(.04, .09) * w, 0, 7); g.fill(); }
+    },
+  ];
+
+  // ---------- image analysis ----------
+  function kmeans(px, n, k) {
+    // px: Uint8ClampedArray RGBA; sample for speed
+    const step = Math.max(1, Math.floor(n / 6000));
+    const samples = [];
+    for (let i = 0; i < n; i += step) samples.push([px[i * 4], px[i * 4 + 1], px[i * 4 + 2]]);
+    // k-means++ init
+    const cent = [samples[Math.floor(Math.random() * samples.length)].slice()];
+    while (cent.length < k) {
+      const d = samples.map(s => Math.min(...cent.map(c => dist2(s, c))));
+      const sum = d.reduce((a, b) => a + b, 0) || 1;
+      let r = Math.random() * sum, j = 0;
+      while (r > d[j] && j < d.length - 1) r -= d[j++];
+      cent.push(samples[j].slice());
+    }
+    for (let it = 0; it < 12; it++) {
+      const acc = cent.map(() => [0, 0, 0, 0]);
+      for (const s of samples) { const j = nearest(s, cent); const a = acc[j]; a[0] += s[0]; a[1] += s[1]; a[2] += s[2]; a[3]++; }
+      acc.forEach((a, j) => { if (a[3]) cent[j] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; });
+    }
+    return cent;
+  }
+  const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  function nearest(p, cent) { let best = 0, bd = Infinity; for (let j = 0; j < cent.length; j++) { const d = dist2(p, cent[j]); if (d < bd) { bd = d; best = j; } } return best; }
+
+  function analyze(k, mergeTiny) {
+    const n = W * H;
+    let cent = kmeans(src.data, n, k);
+    labels = new Uint8Array(n); luma = new Uint8Array(n);
+    const counts = new Array(cent.length).fill(0), p = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      p[0] = src.data[i * 4]; p[1] = src.data[i * 4 + 1]; p[2] = src.data[i * 4 + 2];
+      const j = nearest(p, cent); labels[i] = j; counts[j]++;
+      luma[i] = Math.round(.299 * p[0] + .587 * p[1] + .114 * p[2]);
+    }
+    if (mergeTiny) {
+      // drop clusters smaller than 1.2% of the image: reassign to nearest remaining
+      const alive = cent.map((c, j) => counts[j] > n * .012);
+      const map = cent.map((c, j) => alive[j] ? j : nearest(c, cent.map((cc, jj) => alive[jj] ? cc : [1e9, 1e9, 1e9])));
+      for (let i = 0; i < n; i++) labels[i] = map[labels[i]];
+      const remap = {}, nc = [];
+      cent.forEach((c, j) => { if (alive[j]) { remap[j] = nc.length; nc.push(c); } });
+      for (let i = 0; i < n; i++) labels[i] = remap[labels[i]];
+      cent = nc;
+    }
+    const cnt = new Array(cent.length).fill(0);
+    for (let i = 0; i < n; i++) cnt[labels[i]]++;
+    palette = cent.map((c, j) => ({ rgb: c.map(Math.round), count: cnt[j], removed: false, removedAt: 0 }));
+  }
+
+  // ---------- rendering ----------
+  function render(now) {
+    const d = out.data, s = src.data, R = Math.hypot(W, H);
+    const radius = palette.map(() => Infinity);
+    const ox = [], oy = [];
+    let active = false;
+    for (const a of anims) {
+      const r = (now - a.t0) * 1.1;          // px per ms
+      radius[a.label] = r; ox[a.label] = a.x; oy[a.label] = a.y;
+      if (r < R) active = true;
+    }
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      const L = labels[i], P = palette[L], o = i * 4;
+      let gray = P.removed;
+      if (gray && radius[L] !== Infinity) {
+        const dx = x - ox[L], dy = y - oy[L];
+        gray = dx * dx + dy * dy < radius[L] * radius[L];
+      }
+      if (gray) { const v = luma[i]; d[o] = d[o + 1] = d[o + 2] = v; }
+      else { d[o] = s[o]; d[o + 1] = s[o + 1]; d[o + 2] = s[o + 2]; }
+      d[o + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    anims = anims.filter(a => (now - a.t0) * 1.1 < R);
+    return active;
+  }
+  function loop(now) {
+    const active = render(now);
+    tick(now);
+    raf = (active || state.playing) ? requestAnimationFrame(loop) : 0;
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+
+  // ---------- game ----------
+  const rgbCss = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+  function buildLevel() {
+    const k = Math.min(3 + state.level, 9);
+    if (state.userImg) {
+      const img = state.userImg;
+      H = Math.round(W * Math.min(img.height / img.width, 1.4));
+      setupCanvas();
+      // cover-fit
+      const s = Math.max(W / img.width, H / img.height);
+      ctx.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+      src = ctx.getImageData(0, 0, W, H);
+      analyze(k, true);
+    } else {
+      H = Math.round(W * 1.1);
+      setupCanvas();
+      const cols = makeColors(k);
+      pick(scenes)(ctx, W, H, cols);
+      src = ctx.getImageData(0, 0, W, H);
+      analyze(k, true);
+    }
+    out = ctx.createImageData(W, H);
+    // the color to keep: one with a reasonable area, not the largest (background) when possible
+    const order = palette.map((p, j) => j).sort((a, b) => palette[b].count - palette[a].count);
+    keep = order.length > 2 ? order[1 + Math.floor(Math.random() * Math.min(3, order.length - 1))] : order[order.length - 1];
+    $('keepSw').style.background = rgbCss(palette[keep].rgb);
+    $('missionTxt').innerHTML = `이 색만 남기고 나머지 <b>${palette.length - 1}가지</b> 색을 지우세요!<small>그림을 탭하면 그 색이 이미지 전체에서 사라집니다</small>`;
+    state.timeMax = state.timeLeft = 6000 + palette.length * 3000;
+    state.combo = 0; anims = [];
+    drawPalette();
+    render(performance.now());
+  }
+  function setupCanvas() { view.width = W; view.height = H; }
+
+  function drawPalette() {
+    const el = $('palette'); el.innerHTML = '';
+    palette.forEach((p, j) => {
+      const c = document.createElement('div');
+      c.className = 'chip' + (p.removed ? ' gone' : '') + (j === keep ? ' keep' : '');
+      c.style.background = rgbCss(p.rgb); c.dataset.j = j;
+      el.appendChild(c);
+    });
+  }
+
+  function floatText(txt, px, py, color) {
+    const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
+    f.style.left = px + 'px'; f.style.top = py + 'px'; if (color) f.style.color = color;
+    $('stage').appendChild(f); setTimeout(() => f.remove(), 800);
+  }
+
+  function updateHud() {
+    $('lv').textContent = state.level; $('score').textContent = state.score;
+    $('lives').textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+  }
+
+  let lastTick = 0;
+  function tick(now) {
+    if (!state.playing) { lastTick = now; return; }
+    const dt = lastTick ? now - lastTick : 0; lastTick = now;
+    state.timeLeft -= dt;
+    $('time').style.width = Math.max(0, state.timeLeft / state.timeMax * 100) + '%';
+    if (state.timeLeft <= 0) { loseLife('시간 초과!'); }
+  }
+
+  function onTap(ev) {
+    if (!state.playing) return;
+    const r = view.getBoundingClientRect();
+    const clamp = (v, m) => Math.min(m - 1, Math.max(0, v));
+    const x = clamp(Math.floor((ev.clientX - r.left) / r.width * W), W), y = clamp(Math.floor((ev.clientY - r.top) / r.height * H), H);
+    const L = labels[y * W + x], P = palette[L];
+    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    if (P.removed) return;
+    if (L === keep) {
+      floatText('그 색은 남겨야 해요!', px, py, '#ffd2c7');
+      loseLife(null);
+      return;
+    }
+    const now = performance.now();
+    state.combo = now - state.lastHit < 1500 ? state.combo + 1 : 1;
+    state.lastHit = now;
+    const pts = Math.round(100 * (P.count / (W * H)) * 10 + 50) * state.combo;
+    state.score += pts;
+    P.removed = true;
+    anims.push({ label: L, x, y, t0: now });
+    floatText(`+${pts}${state.combo > 1 ? ` x${state.combo}` : ''}`, px, py);
+    if (navigator.vibrate) navigator.vibrate(15);
+    drawPalette(); updateHud(); kick();
+    if (palette.every((p, j) => j === keep || p.removed)) setTimeout(win, 700);
+  }
+
+  function loseLife(msg) {
+    state.lives--; updateHud();
+    const st = $('stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
+    if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+    if (state.lives <= 0) { state.playing = false; showOverlay('게임 오버', `최종 점수 ${state.score}점 · 레벨 ${state.level}`, '다시 하기', restart); return; }
+    if (msg) { state.timeLeft = state.timeMax * .5; floatText(msg, view.clientWidth / 2, view.clientHeight / 2, '#ffd2c7'); }
+  }
+
+  function win() {
+    if (!state.playing) return;
+    state.playing = false;
+    const bonus = Math.round(state.timeLeft / 10);
+    state.score += bonus; updateHud();
+    showOverlay('클리어! 🎨', `남은 시간 보너스 +${bonus}`, '다음 레벨', () => { state.level++; startLevel(); });
+    $('overlay').style.background = 'rgba(0,0,0,.25)';
+  }
+
+  function showOverlay(t, p, btn, fn) {
+    $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn;
+    $('ovBtn').onclick = fn; $('overlay').style.background = ''; $('overlay').classList.add('show');
+  }
+
+  function startLevel() {
+    $('overlay').classList.remove('show');
+    buildLevel(); updateHud();
+    state.playing = true; lastTick = 0; kick();
+  }
+  function restart() { state.level = 1; state.score = 0; state.lives = 3; startLevel(); }
+
+  // ---------- inputs ----------
+  $('stage').addEventListener('pointerdown', e => { if (!e.target.closest('.overlay')) onTap(e); });
+  $('ovBtn').onclick = restart;
+  $('restartBtn').onclick = () => { state.userImg = null; restart(); };
+  $('hintBtn').onclick = () => {
+    if (!state.playing) return;
+    const j = palette.findIndex((p, i) => i !== keep && !p.removed);
+    if (j < 0) return;
+    state.timeLeft -= 2000; state.score = Math.max(0, state.score - 50); updateHud();
+    const chip = $('palette').children[j]; chip.classList.remove('hint'); void chip.offsetWidth; chip.classList.add('hint');
+  };
+  $('uploadBtn').onclick = () => $('file').click();
+  $('file').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { state.userImg = img; restart(); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+    e.target.value = '';
+  };
+
+  // initial preview behind the start overlay
+  buildLevel(); updateHud();
+})();
+</script>
+</body>
+</html>
