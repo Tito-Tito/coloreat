@@ -5,10 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Coloreat</title>
 <style>
-  :root {
-    --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff;
-    --accent: #e4572e; --ok: #2a9d5c; --line: #e2ddd3;
-  }
+  :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; }
   }
@@ -16,285 +13,247 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   body { display: flex; justify-content: center; }
-  .app { width: 100%; max-width: 480px; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .app { width: 100%; max-width: 480px; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 10px; }
   header { display: flex; align-items: center; justify-content: space-between; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: -0.5px; }
-  h1 span { background: linear-gradient(90deg,#e4572e,#f3a712,#29bf12,#00a5cf,#7b2cbf);
-    -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .stats { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+  h1 { font-size: 22px; margin: 0; }
+  .stats { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .stats b { color: var(--fg); }
-  .mission { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
-    display: flex; align-items: center; gap: 12px; }
-  .mission .sw { width: 34px; height: 34px; border-radius: 10px; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); }
-  .mission .txt { font-size: 15px; line-height: 1.35; }
-  .mission .txt small { color: var(--muted); display: block; font-size: 12px; }
-  .timebar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .timebar i { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .1s linear; }
-  .stage { position: relative; border-radius: 16px; overflow: hidden; background: var(--card);
-    border: 1px solid var(--line); touch-action: manipulation; }
-  canvas#view { display: block; width: 100%; height: auto; cursor: crosshair; image-rendering: auto; }
-  .stage.shake { animation: shake .35s; }
-  @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(7px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(3px)} }
-  .float { position: absolute; pointer-events: none; font-weight: 800; font-size: 20px;
-    transform: translate(-50%,-50%); animation: up .8s ease-out forwards; text-shadow: 0 1px 3px rgba(0,0,0,.35); color: #fff; }
-  @keyframes up { to { transform: translate(-50%,-160%); opacity: 0; } }
-  .palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .chip { width: 38px; height: 38px; border-radius: 50%; position: relative; transition: transform .2s, opacity .3s;
-    box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); }
-  .chip.gone { opacity: .22; transform: scale(.75); }
-  .chip.gone::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: var(--fg); }
-  .chip.keep { outline: 3px solid var(--fg); outline-offset: 2px; }
-  .chip.hint { animation: pulse .5s 3; }
-  @keyframes pulse { 50% { transform: scale(1.25); } }
-  .row { display: flex; gap: 8px; }
-  button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
-    padding: 11px 14px; border-radius: 12px; cursor: pointer; flex: 1; }
-  button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  button:active { transform: scale(.97); }
+  .stage { position: relative; }
+  canvas { display: block; width: 100%; touch-action: manipulation; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center; padding: 20px; }
+    gap: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center; padding: 20px; border-radius: 12px; }
   .overlay.show { display: flex; }
   .overlay h2 { margin: 0; font-size: 28px; }
-  .overlay p { margin: 0; opacity: .9; }
-  .overlay button { flex: none; min-width: 160px; }
+  .overlay p { margin: 0; opacity: .9; line-height: 1.5; }
+  button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+    padding: 11px 14px; border-radius: 12px; cursor: pointer; }
+  button.primary { background: #fff; color: #111; border-color: #fff; min-width: 160px; }
   .help { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1><span>Coloreat</span></h1>
+    <h1>Coloreat</h1>
     <div class="stats">
       <div>레벨 <b id="lv">1</b></div>
-      <div>점수 <b id="score">0</b></div>
-      <div id="lives">❤️❤️❤️</div>
+      <div>남은 블록 <b id="left">0</b></div>
+      <button id="restartBtn" style="padding:4px 10px;font-size:13px">↺</button>
     </div>
   </header>
-
-  <div class="mission">
-    <div class="sw" id="keepSw"></div>
-    <div class="txt" id="missionTxt">이 색만 남기고 나머지 색을 전부 지우세요!<small>박스를 탭하면 같은 색 박스가 전부 흑백이 됩니다</small></div>
-  </div>
-  <div class="timebar"><i id="time"></i></div>
-
-  <div class="stage" id="stage">
-    <canvas id="view"></canvas>
+  <div class="stage">
+    <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
-      <h2 id="ovTitle">색을 먹어치워라!</h2>
-      <p id="ovText">미션 색만 남기고, 다른 색을 탭해서 흑백으로 만드세요.<br>남겨야 할 색을 누르면 ❤️ 하나를 잃어요.</p>
+      <h2 id="ovTitle">색을 지워라!</h2>
+      <p id="ovText">아래 줄 맨 앞 슈터를 탭하면 벨트에 올라갑니다.<br>슈터는 벨트를 돌며 정면에 보이는 <b>같은 색</b> 블록을 쏴서 지웁니다.<br>탄이 남은 채 한 바퀴를 돌면 대기칸으로 가요. 대기칸이 꽉 차면 실패!</p>
       <button class="primary" id="ovBtn">시작</button>
     </div>
   </div>
-
-  <div class="palette" id="palette"></div>
-
-  <div class="row">
-    <button id="hintBtn">💡 힌트</button>
-    <button id="restartBtn">↺ 처음부터</button>
-  </div>
-  <p class="help">탭 한 번에 같은 색 박스가 전부 한꺼번에 지워집니다. 빠르게 연속으로 지우면 콤보 보너스!</p>
+  <p class="help">슈터에 적힌 숫자는 남은 탄입니다. 다른 색 블록이 앞을 막고 있으면 쏘지 못하니, 바깥쪽 색부터 지우세요. 대기칸의 슈터도 탭하면 다시 벨트에 올라갑니다.</p>
 </div>
 
 <script>
 (() => {
-  const W = 360;                       // working resolution (width)
-  const view = document.getElementById('view');
-  const ctx = view.getContext('2d', { willReadFrequently: true });
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
   const $ = id => document.getElementById(id);
+  const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393'];
+  const BELT_CAP = 5, SLOTS = 5, SPEED = 7;  // speed: cells per second
 
-  let H, src, labels, luma, palette, keep, out;
-  let state = { level: 1, score: 0, lives: 3, playing: false, timeLeft: 0, timeMax: 0, combo: 0, lastHit: 0 };
-  let anims = [];                      // {label, x, y, t0}
-  let raf = 0;
+  let L;          // level state
+  let level = 1, running = false, last = 0;
 
-  // ---------- prototype: plain colored boxes (no images) ----------
-  const rand = (a, b) => a + Math.random() * (b - a);
-  function hslToRgb(h, s, l) {
-    s /= 100; l /= 100;
-    const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
-    return [f(0), f(8), f(4)];
-  }
-  function makeColors(n) {
-    const base = rand(0, 360), cols = [];
-    for (let i = 0; i < n; i++) cols.push(hslToRgb((base + i * 360 / n) % 360, rand(60, 80), rand(45, 62)));
-    return cols;
-  }
-  const BG = [235, 232, 225], NONE = 255;   // background is not a color you can tap
-
-  function buildBoxes(k) {
-    const cols = Math.min(4 + Math.floor(state.level / 2), 7), rows = Math.round(cols * 1.15);
-    const cell = W / cols, gap = 4;
-    H = Math.round(cell * rows);
-    const rgb = makeColors(k);
-    // every color appears at least twice, rest random, then shuffle
-    const cellsN = cols * rows, assign = [];
-    for (let i = 0; i < cellsN; i++) assign.push(i < k * 2 ? i % k : Math.floor(Math.random() * k));
-    assign.sort(() => Math.random() - .5);
-    const n = W * H;
-    src = new ImageData(W, H); labels = new Uint8Array(n).fill(NONE); luma = new Uint8Array(n);
-    const counts = new Array(k).fill(0);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
-      const inBox = x - cx * cell >= gap / 2 && x - cx * cell < cell - gap / 2 && y - cy * cell >= gap / 2 && y - cy * cell < cell - gap / 2;
-      const c = inBox ? rgb[assign[cy * cols + cx]] : BG;
-      if (inBox) { labels[i] = assign[cy * cols + cx]; counts[labels[i]]++; }
-      src.data.set([c[0], c[1], c[2], 255], i * 4);
-      luma[i] = Math.round(.299 * c[0] + .587 * c[1] + .114 * c[2]);
+  // ---------- level generation (plain boxes only) ----------
+  function makeLevel(lv) {
+    const N = Math.min(8 + lv * 2, 16), K = Math.min(2 + lv, 6);
+    const colors = PALETTE.slice().sort(() => Math.random() - .5).slice(0, K);
+    // concentric bands with noise: outer bands = earlier colors
+    const grid = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const depth = Math.min(r, c, N - 1 - r, N - 1 - c) / ((N - 1) / 2);          // 0 edge .. 1 center
+      const wob = (Math.sin(r * 1.3 + c * .7) + Math.cos(c * 1.1 - r * .5)) * .08 + (Math.random() - .5) * .25;
+      grid.push(Math.max(0, Math.min(K - 1, Math.floor((depth + wob) * K))));
     }
-    palette = rgb.map((c, j) => ({ rgb: c, count: counts[j], removed: false }));
-  }
-
-  // ---------- rendering ----------
-  function render(now) {
-    const d = out.data, s = src.data, R = Math.hypot(W, H);
-    const radius = palette.map(() => Infinity);
-    const ox = [], oy = [];
-    let active = false;
-    for (const a of anims) {
-      const r = (now - a.t0) * 1.1;          // px per ms
-      radius[a.label] = r; ox[a.label] = a.x; oy[a.label] = a.y;
-      if (r < R) active = true;
-    }
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      const L = labels[i], P = palette[L], o = i * 4;
-      let gray = !!P && P.removed;
-      if (gray && radius[L] !== Infinity) {
-        const dx = x - ox[L], dy = y - oy[L];
-        gray = dx * dx + dy * dy < radius[L] * radius[L];
-      }
-      if (gray) { const v = luma[i]; d[o] = d[o + 1] = d[o + 2] = v; }
-      else { d[o] = s[o]; d[o + 1] = s[o + 1]; d[o + 2] = s[o + 2]; }
-      d[o + 3] = 255;
-    }
-    ctx.putImageData(out, 0, 0);
-    anims = anims.filter(a => (now - a.t0) * 1.1 < R);
-    return active;
-  }
-  function loop(now) {
-    const active = render(now);
-    tick(now);
-    raf = (active || state.playing) ? requestAnimationFrame(loop) : 0;
-  }
-  function kick() { if (!raf) raf = requestAnimationFrame(loop); }
-
-  // ---------- game ----------
-  const rgbCss = c => `rgb(${c[0]},${c[1]},${c[2]})`;
-
-  function buildLevel() {
-    const k = Math.min(3 + state.level, 9);
-    buildBoxes(k);
-    setupCanvas();
-    out = ctx.createImageData(W, H);
-    // the color to keep: one with a reasonable area, not the largest (background) when possible
-    keep = Math.floor(Math.random() * palette.length);
-    $('keepSw').style.background = rgbCss(palette[keep].rgb);
-    $('missionTxt').innerHTML = `이 색만 남기고 나머지 <b>${palette.length - 1}가지</b> 색을 지우세요!<small>박스를 탭하면 같은 색 박스가 전부 흑백이 됩니다</small>`;
-    state.timeMax = state.timeLeft = 6000 + palette.length * 3000;
-    state.combo = 0; anims = [];
-    drawPalette();
-    render(performance.now());
-  }
-  function setupCanvas() { view.width = W; view.height = H; }
-
-  function drawPalette() {
-    const el = $('palette'); el.innerHTML = '';
-    palette.forEach((p, j) => {
-      const c = document.createElement('div');
-      c.className = 'chip' + (p.removed ? ' gone' : '') + (j === keep ? ' keep' : '');
-      c.style.background = rgbCss(p.rgb); c.dataset.j = j;
-      el.appendChild(c);
+    // shooters: split each color's count into ammo chunks
+    const counts = new Array(K).fill(0); grid.forEach(b => counts[b]++);
+    const shooters = [];
+    counts.forEach((cnt, b) => {
+      while (cnt > 0) { const a = Math.min(cnt, [10, 10, 15, 20, 20][Math.floor(Math.random() * 5)]); shooters.push({ color: b, ammo: a, order: b + Math.random() * 1.3 }); cnt -= a; }
     });
+    shooters.sort((a, b) => a.order - b.order);   // outer colors tend to come first, with some mixing
+    const LANES = N >= 14 ? 4 : 3;
+    const lanes = Array.from({ length: LANES }, () => []);
+    shooters.forEach((s, i) => lanes[i % LANES].push({ color: s.color, ammo: s.ammo }));
+    return { N, K, colors, grid, lanes, belt: [], slots: new Array(SLOTS).fill(null), shots: [], pops: [], left: N * N };
   }
 
-  function floatText(txt, px, py, color) {
-    const f = document.createElement('div'); f.className = 'float'; f.textContent = txt;
-    f.style.left = px + 'px'; f.style.top = py + 'px'; if (color) f.style.color = color;
-    $('stage').appendChild(f); setTimeout(() => f.remove(), 800);
+  // ---------- geometry ----------
+  let cs, ox, oy, W, Hc, slotY, laneY, laneW, slotW;
+  function layout() {
+    const cssW = cv.parentElement.clientWidth, N = L.N;
+    cs = cssW / (N + 3);                // grid + belt ring on both sides
+    ox = cs * 1.5; oy = cs * 1.5;
+    slotW = Math.min(cssW / SLOTS, 64);
+    laneW = cssW / L.lanes.length;
+    slotY = oy + (N + 1.5) * cs + 22;
+    laneY = slotY + slotW + 22;
+    Hc = laneY + 3 * (slotW * .9) + 12;
+    W = cssW; const dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = Hc * dpr; cv.style.height = Hc + 'px';
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // belt path in grid coords (cell centers 0..N-1); belt runs at -1 and N
+  function beltPos(s) {
+    const N = L.N, seg = N + 1, k = Math.floor(s / seg), t = s - k * seg;
+    if (k === 0) return [-1 + t, N];          // bottom →
+    if (k === 1) return [N, N - t];           // right ↑
+    if (k === 2) return [N - t, -1];          // top ←
+    return [-1, -1 + t];                      // left ↓
+  }
+  const toPx = (x, y) => [ox + (x + .5) * cs, oy + (y + .5) * cs];
+
+  // first block a shooter sees at lane event (side k, step i)
+  function target(k, i) {
+    const N = L.N, G = L.grid;
+    if (k === 0) { const c = i - 1; for (let r = N - 1; r >= 0; r--) if (G[r * N + c] >= 0) return r * N + c; }
+    if (k === 1) { const r = N - i; for (let c = N - 1; c >= 0; c--) if (G[r * N + c] >= 0) return r * N + c; }
+    if (k === 2) { const c = N - i; for (let r = 0; r < N; r++) if (G[r * N + c] >= 0) return r * N + c; }
+    if (k === 3) { const r = i - 1; for (let c = 0; c < N; c++) if (G[r * N + c] >= 0) return r * N + c; }
+    return -1;
   }
 
-  function updateHud() {
-    $('lv').textContent = state.level; $('score').textContent = state.score;
-    $('lives').textContent = '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
-  }
-
-  let lastTick = 0;
-  function tick(now) {
-    if (!state.playing) { lastTick = now; return; }
-    const dt = lastTick ? now - lastTick : 0; lastTick = now;
-    state.timeLeft -= dt;
-    $('time').style.width = Math.max(0, state.timeLeft / state.timeMax * 100) + '%';
-    if (state.timeLeft <= 0) { loseLife('시간 초과!'); }
-  }
-
-  function onTap(ev) {
-    if (!state.playing) return;
-    const r = view.getBoundingClientRect();
-    const clamp = (v, m) => Math.min(m - 1, Math.max(0, v));
-    const x = clamp(Math.floor((ev.clientX - r.left) / r.width * W), W), y = clamp(Math.floor((ev.clientY - r.top) / r.height * H), H);
-    const L = labels[y * W + x], P = palette[L];
-    if (!P) return;
-    const px = ev.clientX - r.left, py = ev.clientY - r.top;
-    if (P.removed) return;
-    if (L === keep) {
-      floatText('그 색은 남겨야 해요!', px, py, '#ffd2c7');
-      loseLife(null);
+  // ---------- actions ----------
+  function canLaunch() { return L.belt.length < BELT_CAP && L.belt.every(b => b.s > 1.3); }
+  function launch(sh) { L.belt.push({ ...sh, s: 0, ev: 0 }); }
+  // tap targets: { kind: 'slot'|'lane', i }
+  function tapAt(x, y) {
+    if (!running) return;
+    const sx0 = (W - slotW * SLOTS) / 2;
+    if (y >= slotY && y < slotY + slotW) {
+      const i = Math.floor((x - sx0) / slotW);
+      if (i >= 0 && i < SLOTS && L.slots[i]) { if (canLaunch()) { launch(L.slots[i]); L.slots[i] = null; } else flash('벨트가 꽉 찼어요'); }
       return;
     }
-    const now = performance.now();
-    state.combo = now - state.lastHit < 1500 ? state.combo + 1 : 1;
-    state.lastHit = now;
-    const pts = Math.round(100 * (P.count / (W * H)) * 10 + 50) * state.combo;
-    state.score += pts;
-    P.removed = true;
-    anims.push({ label: L, x, y, t0: now });
-    floatText(`+${pts}${state.combo > 1 ? ` x${state.combo}` : ''}`, px, py);
-    if (navigator.vibrate) navigator.vibrate(15);
-    drawPalette(); updateHud(); kick();
-    if (palette.every((p, j) => j === keep || p.removed)) setTimeout(win, 700);
+    if (y >= laneY && y < laneY + slotW * .9) {
+      const lane = L.lanes[Math.floor(x / laneW)];
+      if (lane && lane.length) { if (canLaunch()) launch(lane.shift()); else flash('벨트가 꽉 찼어요'); }
+    }
+  }
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); tapAt(e.clientX - r.left, e.clientY - r.top); });
+  let msg = null;
+  function flash(t) { msg = { t, until: performance.now() + 900 }; }
+
+  // ---------- simulation ----------
+  function step(dt, now) {
+    const N = L.N, seg = N + 1, total = 4 * seg;
+    for (const b of L.belt) {
+      b.s += SPEED * dt;
+      while (b.ev < 4 * N) {               // lane events at s = k*seg + i, i = 1..N
+        const k = Math.floor(b.ev / N), i = b.ev % N + 1, es = k * seg + i;
+        if (b.s < es) break;
+        b.ev++;
+        if (b.ammo <= 0) continue;
+        const t = target(k, i);
+        if (t >= 0 && L.grid[t] === b.color) {
+          L.grid[t] = -1; b.ammo--; L.left--;
+          const [bx, by] = toPx(...beltPos(es)), [tx, ty] = toPx(t % N, Math.floor(t / N));
+          L.shots.push({ bx, by, tx, ty, color: L.colors[b.color], t0: now });
+          L.pops.push({ x: tx, y: ty, color: L.colors[b.color], t0: now });
+        }
+      }
+      if (b.ammo <= 0) b.done = 'empty';
+      else if (b.s >= total) b.done = 'loop';
+    }
+    for (const b of L.belt.filter(b => b.done === 'loop')) {
+      const i = L.slots.indexOf(null);
+      if (i < 0) return lose('대기칸이 가득 찼어요.');
+      L.slots[i] = { color: b.color, ammo: b.ammo };
+    }
+    L.belt = L.belt.filter(b => !b.done);
+    L.shots = L.shots.filter(s => now - s.t0 < 150);
+    L.pops = L.pops.filter(p => now - p.t0 < 250);
+    $('left').textContent = L.left;
+    if (L.left === 0) return win();
   }
 
-  function loseLife(msg) {
-    state.lives--; updateHud();
-    const st = $('stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
-    if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
-    if (state.lives <= 0) { state.playing = false; showOverlay('게임 오버', `최종 점수 ${state.score}점 · 레벨 ${state.level}`, '다시 하기', restart); return; }
-    if (msg) { state.timeLeft = state.timeMax * .5; floatText(msg, view.clientWidth / 2, view.clientHeight / 2, '#ffd2c7'); }
+  // ---------- drawing ----------
+  function box(x, y, s, color, label, dim) {
+    g.globalAlpha = dim ? .35 : 1;
+    g.fillStyle = color; g.beginPath(); g.roundRect(x, y, s, s, Math.max(3, s * .18)); g.fill();
+    if (label != null) {
+      g.fillStyle = '#fff'; g.font = `800 ${Math.round(s * .42)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(label, x + s / 2, y + s / 2 + 1);
+    }
+    g.globalAlpha = 1;
+  }
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  function draw(now) {
+    const N = L.N, line = css('--line'), muted = css('--muted'), card = css('--card');
+    g.clearRect(0, 0, W, Hc);
+    // belt track
+    g.strokeStyle = line; g.lineWidth = cs * .9;
+    const [ax, ay] = toPx(-1, -1), [bx2, by2] = toPx(N, N);
+    g.strokeRect(ax, ay, bx2 - ax, by2 - ay);
+    // blocks
+    g.fillStyle = card; g.fillRect(ox, oy, N * cs, N * cs);
+    for (let i = 0; i < N * N; i++) if (L.grid[i] >= 0) {
+      g.fillStyle = L.colors[L.grid[i]];
+      g.fillRect(ox + (i % N) * cs + .5, oy + Math.floor(i / N) * cs + .5, cs - 1, cs - 1);
+    }
+    for (const p of L.pops) {
+      const k = (now - p.t0) / 250, s = cs * (1 - k);
+      g.globalAlpha = 1 - k; g.fillStyle = p.color; g.fillRect(p.x - s / 2, p.y - s / 2, s, s); g.globalAlpha = 1;
+    }
+    for (const s of L.shots) { g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath(); g.moveTo(s.bx, s.by); g.lineTo(s.tx, s.ty); g.stroke(); }
+    // shooters on belt
+    for (const b of L.belt) { const [x, y] = toPx(...beltPos(b.s)), s = cs * 1.15; box(x - s / 2, y - s / 2, s, L.colors[b.color], b.ammo); }
+    // labels
+    g.fillStyle = muted; g.font = '600 12px system-ui'; g.textBaseline = 'bottom';
+    g.textAlign = 'left'; g.fillText('대기칸', 4, slotY - 6);
+    g.textAlign = 'right'; g.fillText(`벨트 ${L.belt.length}/${BELT_CAP}`, W - 4, slotY - 6);
+    // waiting slots
+    const sx0 = (W - slotW * SLOTS) / 2;
+    for (let i = 0; i < SLOTS; i++) {
+      const x = sx0 + i * slotW + 4, s = slotW - 8;
+      g.strokeStyle = line; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.roundRect(x, slotY, s, s, 8); g.stroke(); g.setLineDash([]);
+      const sh = L.slots[i]; if (sh) box(x, slotY, s, L.colors[sh.color], sh.ammo);
+    }
+    // lanes: front on top, next two dimmed
+    L.lanes.forEach((lane, li) => {
+      const s = Math.min(laneW - 16, slotW * .9 - 6);
+      for (let j = 0; j < Math.min(3, lane.length); j++) {
+        const sj = s - j * 6, x = li * laneW + (laneW - sj) / 2, y = laneY + j * (slotW * .9);
+        box(x, y, sj, L.colors[lane[j].color], lane[j].ammo, j > 0);
+      }
+      if (lane.length > 3) { g.fillStyle = muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(`+${lane.length - 3}`, li * laneW + laneW / 2, laneY + 3 * slotW * .9 - 4); }
+    });
+    if (msg && now < msg.until) {
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.roundRect(W / 2 - 80, oy + N * cs / 2 - 18, 160, 36, 10); g.fill();
+      g.fillStyle = '#fff'; g.font = '700 14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(msg.t, W / 2, oy + N * cs / 2);
+    }
   }
 
-  function win() {
-    if (!state.playing) return;
-    state.playing = false;
-    const bonus = Math.round(state.timeLeft / 10);
-    state.score += bonus; updateHud();
-    showOverlay('클리어! 🎨', `남은 시간 보너스 +${bonus}`, '다음 레벨', () => { state.level++; startLevel(); });
-    $('overlay').style.background = 'rgba(0,0,0,.25)';
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (running) step(dt, now);
+    draw(now);
+    requestAnimationFrame(frame);
   }
 
-  function showOverlay(t, p, btn, fn) {
-    $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn;
-    $('ovBtn').onclick = fn; $('overlay').style.background = ''; $('overlay').classList.add('show');
-  }
+  // ---------- flow ----------
+  function overlay(t, p, btn, fn) { $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn; $('ovBtn').onclick = fn; $('overlay').classList.add('show'); }
+  function start(lv) { level = lv; L = makeLevel(lv); layout(); $('lv').textContent = lv; $('left').textContent = L.left; $('overlay').classList.remove('show'); running = true; }
+  function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 지웠어요.`, '다음 레벨', () => start(level + 1)); }
+  function lose(why) { running = false; overlay('실패', `${why}<br>바깥쪽 색부터 순서대로 내보내 보세요.`, '다시 하기', () => start(level)); }
 
-  function startLevel() {
-    $('overlay').classList.remove('show');
-    buildLevel(); updateHud();
-    state.playing = true; lastTick = 0; kick();
-  }
-  function restart() { state.level = 1; state.score = 0; state.lives = 3; startLevel(); }
+  $('ovBtn').onclick = () => start(1);
+  $('restartBtn').onclick = () => start(level);
+  window.addEventListener('resize', () => L && layout());
+  window.__game = { get L() { return L; }, get running() { return running; }, tapAt, get geo() { return { slotY, laneY, laneW, slotW, W }; } };
 
-  // ---------- inputs ----------
-  $('stage').addEventListener('pointerdown', e => { if (!e.target.closest('.overlay')) onTap(e); });
-  $('ovBtn').onclick = restart;
-  $('restartBtn').onclick = restart;
-  $('hintBtn').onclick = () => {
-    if (!state.playing) return;
-    const j = palette.findIndex((p, i) => i !== keep && !p.removed);
-    if (j < 0) return;
-    state.timeLeft -= 2000; state.score = Math.max(0, state.score - 50); updateHud();
-    const chip = $('palette').children[j]; chip.classList.remove('hint'); void chip.offsetWidth; chip.classList.add('hint');
-  };
-  // initial preview behind the start overlay
-  buildLevel(); updateHud();
+  L = makeLevel(1); layout();
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
