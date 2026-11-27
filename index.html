@@ -5,232 +5,286 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Coloreat</title>
 <style>
-  :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; }
+  :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; --track: #d9d3c7; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; }
+    :root { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   body { display: flex; justify-content: center; }
-  .app { width: 100%; max-width: 480px; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 10px; }
-  header { display: flex; align-items: center; justify-content: space-between; }
-  h1 { font-size: 22px; margin: 0; }
-  .stats { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .stats b { color: var(--fg); }
+  .app { width: 100%; max-width: 480px; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; }
+  header .mid { text-align: center; }
+  header .mid b { font-size: 17px; }
+  .prog { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .prog i { display: block; height: 100%; width: 0; background: #29a35a; transition: width .2s; }
+  .pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .stage { position: relative; }
   canvas { display: block; width: 100%; touch-action: manipulation; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; background: rgba(0,0,0,.55); color: #fff; text-align: center; padding: 20px; border-radius: 12px; }
+    gap: 10px; background: rgba(0,0,0,.6); color: #fff; text-align: center; padding: 20px; border-radius: 12px; }
   .overlay.show { display: flex; }
   .overlay h2 { margin: 0; font-size: 28px; }
-  .overlay p { margin: 0; opacity: .9; line-height: 1.5; }
+  .overlay p { margin: 0; opacity: .92; line-height: 1.55; font-size: 14px; }
   button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
-    padding: 11px 14px; border-radius: 12px; cursor: pointer; }
-  button.primary { background: #fff; color: #111; border-color: #fff; min-width: 160px; }
-  .help { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; }
+    padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+  button.primary { background: #fff; color: #111; border-color: #fff; min-width: 160px; padding: 11px 14px; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1>Coloreat</h1>
-    <div class="stats">
-      <div>레벨 <b id="lv">1</b></div>
-      <div>남은 블록 <b id="left">0</b></div>
-      <button id="restartBtn" style="padding:4px 10px;font-size:13px">↺</button>
-    </div>
+    <span></span>
+    <div class="mid"><b>레벨 <span id="lv">1</span></b><div class="prog"><i id="prog"></i></div><span class="pct" id="pct">0%</span></div>
+    <button id="restartBtn" aria-label="다시">↺</button>
   </header>
   <div class="stage">
     <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
-      <h2 id="ovTitle">색을 지워라!</h2>
-      <p id="ovText">아래 줄 맨 앞 슈터를 탭하면 벨트에 올라갑니다.<br>슈터는 벨트를 돌며 정면에 보이는 <b>같은 색</b> 블록을 쏴서 지웁니다.<br>탄이 남은 채 한 바퀴를 돌면 대기칸으로 가요. 대기칸이 꽉 차면 실패!</p>
+      <h2 id="ovTitle">색을 먹어라!</h2>
+      <p id="ovText">맨 앞줄 구슬을 탭하면 그 색 뱀이 나와 판 둘레를 돕니다.<br>뱀은 정면에 보이는 <b>같은 색</b> 블록을 먹어요. 숫자는 먹을 수 있는 개수.<br>다 못 먹고 한 바퀴 돌면 보관대(5칸)로 들어가고,<br>보관대가 꽉 찬 채 또 돌아오면 <b>충돌</b>로 실패!<br><br>🔗 연결된 구슬은 함께 나가고, ❓는 앞줄에 와야 색이 보이며,<br>❄️ 얼음 구슬은 숫자만큼 다른 구슬을 내보내면 녹아요.</p>
       <button class="primary" id="ovBtn">시작</button>
     </div>
   </div>
-  <p class="help">슈터에 적힌 숫자는 남은 탄입니다. 다른 색 블록이 앞을 막고 있으면 쏘지 못하니, 바깥쪽 색부터 지우세요. 대기칸의 슈터도 탭하면 다시 벨트에 올라갑니다.</p>
 </div>
 
 <script>
 (() => {
   const cv = document.getElementById('cv'), g = cv.getContext('2d');
   const $ = id => document.getElementById(id);
-  const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393'];
-  const BELT_CAP = 5, SLOTS = 5, SPEED = 7;  // speed: cells per second
+  const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393', '#5d4037'];
+  const COLS = 5, HOLD = 5, BELT_CAP = 4, SPEED = 9, SNAKE_LEN = 4;  // speed in cells/sec
 
-  let L;          // level state
-  let level = 1, running = false, last = 0;
+  let L, level = 1, running = false, last = 0, msg = null;
 
   // ---------- level generation (plain boxes only) ----------
   function makeLevel(lv) {
-    const N = Math.min(8 + lv * 2, 16), K = Math.min(2 + lv, 6);
+    const N = Math.min(10 + lv * 2, 20), M = Math.round(N * 1.25), K = Math.min(3 + lv, 7);
     const colors = PALETTE.slice().sort(() => Math.random() - .5).slice(0, K);
-    // concentric bands with noise: outer bands = earlier colors
     const grid = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const depth = Math.min(r, c, N - 1 - r, N - 1 - c) / ((N - 1) / 2);          // 0 edge .. 1 center
-      const wob = (Math.sin(r * 1.3 + c * .7) + Math.cos(c * 1.1 - r * .5)) * .08 + (Math.random() - .5) * .25;
+    for (let r = 0; r < M; r++) for (let c = 0; c < N; c++) {
+      const depth = Math.min(r / (M - 1), c / (N - 1), 1 - r / (M - 1), 1 - c / (N - 1)) * 2;   // 0 edge .. 1 center
+      const wob = (Math.sin(r * .9 + c * .6 + lv) + Math.cos(c * .8 - r * .4)) * .09 + (Math.random() - .5) * .22;
       grid.push(Math.max(0, Math.min(K - 1, Math.floor((depth + wob) * K))));
     }
-    // shooters: split each color's count into ammo chunks
+    // marbles: split each color's blocks into chunks
     const counts = new Array(K).fill(0); grid.forEach(b => counts[b]++);
-    const shooters = [];
+    const marbles = [];
     counts.forEach((cnt, b) => {
-      while (cnt > 0) { const a = Math.min(cnt, [10, 10, 15, 20, 20][Math.floor(Math.random() * 5)]); shooters.push({ color: b, ammo: a, order: b + Math.random() * 1.3 }); cnt -= a; }
+      while (cnt > 0) {
+        let a = Math.min(cnt, 12 + Math.floor(Math.random() * 14));
+        if (cnt - a < 6) a = cnt;
+        marbles.push({ color: b, ammo: a, order: b + Math.random() * 1.4 }); cnt -= a;
+      }
     });
-    shooters.sort((a, b) => a.order - b.order);   // outer colors tend to come first, with some mixing
-    const LANES = N >= 14 ? 4 : 3;
-    const lanes = Array.from({ length: LANES }, () => []);
-    shooters.forEach((s, i) => lanes[i % LANES].push({ color: s.color, ammo: s.ammo }));
-    return { N, K, colors, grid, lanes, belt: [], slots: new Array(SLOTS).fill(null), shots: [], pops: [], left: N * N };
+    marbles.sort((a, b) => a.order - b.order);   // outer colors tend to come first
+    const cols = Array.from({ length: COLS }, () => []);
+    marbles.forEach((m, i) => cols[i % COLS].push({ color: m.color, ammo: m.ammo }));
+    // special marbles
+    let linkId = 1;
+    if (lv >= 2) for (let t = 0; t < 1 + Math.floor(lv / 2); t++) {             // linked pairs
+      const c = Math.floor(Math.random() * (COLS - 1)), j = 1 + Math.floor(Math.random() * 3);
+      const a = cols[c][j], b = cols[c + 1][j];
+      if (a && b && !a.link && !b.link) { a.link = b.link = linkId++; }
+    }
+    cols.forEach(col => col.forEach((m, j) => {
+      if (j >= 1 && Math.random() < .12) m.hidden = true;                        // ❓ until it reaches the front
+      if (lv >= 3 && j >= 1 && !m.link && Math.random() < .08) m.frozen = 2 + Math.floor(Math.random() * 3);
+    }));
+    return { N, M, K, colors, grid, cols, belt: [], hold: new Array(HOLD).fill(null), shots: [], pops: [], total: N * M, left: N * M };
   }
 
   // ---------- geometry ----------
-  let cs, ox, oy, W, Hc, slotY, laneY, laneW, slotW;
+  let cs, ox, oy, W, Hc, holdY, holdW, colY, colW, rowH;
   function layout() {
-    const cssW = cv.parentElement.clientWidth, N = L.N;
-    cs = cssW / (N + 3);                // grid + belt ring on both sides
+    const cssW = cv.parentElement.clientWidth, { N, M } = L;
+    cs = cssW / (N + 3);
     ox = cs * 1.5; oy = cs * 1.5;
-    slotW = Math.min(cssW / SLOTS, 64);
-    laneW = cssW / L.lanes.length;
-    slotY = oy + (N + 1.5) * cs + 22;
-    laneY = slotY + slotW + 22;
-    Hc = laneY + 3 * (slotW * .9) + 12;
+    holdW = Math.min(cssW / (HOLD + 1), 56);
+    holdY = oy + (M + 1.5) * cs + 24;
+    colW = cssW / COLS; rowH = Math.min(colW * .82, 62);
+    colY = holdY + holdW + 18;
+    Hc = colY + rowH * 2 + 22;
     W = cssW; const dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = Hc * dpr; cv.style.height = Hc + 'px';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  // belt path in grid coords (cell centers 0..N-1); belt runs at -1 and N
-  function beltPos(s) {
-    const N = L.N, seg = N + 1, k = Math.floor(s / seg), t = s - k * seg;
-    if (k === 0) return [-1 + t, N];          // bottom →
-    if (k === 1) return [N, N - t];           // right ↑
-    if (k === 2) return [N - t, -1];          // top ←
-    return [-1, -1 + t];                      // left ↓
+  // track around the board, in cell coords; cells are 0..N-1 × 0..M-1, track at -1 and N / M
+  function sideLens() { const { N, M } = L; return [N + 1, M + 1, N + 1, M + 1]; }
+  function trackLen() { return 2 * (L.N + L.M + 2); }
+  function trackPos(s) {
+    const { N, M } = L, [a, b, c] = sideLens();
+    s = Math.max(0, s);
+    if (s < a) return [-1 + s, M];                 // bottom →
+    s -= a; if (s < b) return [N, M - s];          // right ↑
+    s -= b; if (s < c) return [N - s, -1];         // top ←
+    s -= c; return [-1, -1 + s];                   // left ↓
   }
   const toPx = (x, y) => [ox + (x + .5) * cs, oy + (y + .5) * cs];
-
-  // first block a shooter sees at lane event (side k, step i)
-  function target(k, i) {
-    const N = L.N, G = L.grid;
-    if (k === 0) { const c = i - 1; for (let r = N - 1; r >= 0; r--) if (G[r * N + c] >= 0) return r * N + c; }
-    if (k === 1) { const r = N - i; for (let c = N - 1; c >= 0; c--) if (G[r * N + c] >= 0) return r * N + c; }
-    if (k === 2) { const c = N - i; for (let r = 0; r < N; r++) if (G[r * N + c] >= 0) return r * N + c; }
-    if (k === 3) { const r = i - 1; for (let c = 0; c < N; c++) if (G[r * N + c] >= 0) return r * N + c; }
+  // lane events: for each side, one per row/column; returns list of {s, side, i}
+  function events() {
+    const { N, M } = L, lens = sideLens(), evs = []; let base = 0;
+    [N, M, N, M].forEach((n, side) => { for (let i = 1; i <= n; i++) evs.push({ s: base + i, side, i }); base += lens[side]; });
+    return evs;
+  }
+  function target(side, i) {
+    const { N, M, grid: G } = L;
+    if (side === 0) { const c = i - 1; for (let r = M - 1; r >= 0; r--) if (G[r * N + c] >= 0) return r * N + c; }
+    if (side === 1) { const r = M - i; for (let c = N - 1; c >= 0; c--) if (G[r * N + c] >= 0) return r * N + c; }
+    if (side === 2) { const c = N - i; for (let r = 0; r < M; r++) if (G[r * N + c] >= 0) return r * N + c; }
+    if (side === 3) { const r = i - 1; for (let c = 0; c < N; c++) if (G[r * N + c] >= 0) return r * N + c; }
     return -1;
   }
 
   // ---------- actions ----------
-  function canLaunch() { return L.belt.length < BELT_CAP && L.belt.every(b => b.s > 1.3); }
-  function launch(sh) { L.belt.push({ ...sh, s: 0, ev: 0 }); }
-  // tap targets: { kind: 'slot'|'lane', i }
-  function tapAt(x, y) {
-    if (!running) return;
-    const sx0 = (W - slotW * SLOTS) / 2;
-    if (y >= slotY && y < slotY + slotW) {
-      const i = Math.floor((x - sx0) / slotW);
-      if (i >= 0 && i < SLOTS && L.slots[i]) { if (canLaunch()) { launch(L.slots[i]); L.slots[i] = null; } else flash('벨트가 꽉 찼어요'); }
-      return;
-    }
-    if (y >= laneY && y < laneY + slotW * .9) {
-      const lane = L.lanes[Math.floor(x / laneW)];
-      if (lane && lane.length) { if (canLaunch()) launch(lane.shift()); else flash('벨트가 꽉 찼어요'); }
-    }
+  const flash = t => { msg = { t, until: performance.now() + 1000 }; };
+  function room(n) {
+    if (L.belt.length + n > BELT_CAP) return false;
+    return L.belt.every(b => b.s > SNAKE_LEN * n + .5);
   }
-  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); tapAt(e.clientX - r.left, e.clientY - r.top); });
-  let msg = null;
-  function flash(t) { msg = { t, until: performance.now() + 900 }; }
+  function release(ms) {
+    // ms launched in order; each one trails the previous
+    ms.forEach((m, k) => L.belt.push({ color: m.color, ammo: m.ammo, s: -k * (SNAKE_LEN + .6), ev: 0 }));
+    // launching thaws frozen marbles a step
+    L.cols.forEach(col => col.forEach(m => { if (m.frozen) m.frozen = Math.max(0, m.frozen - ms.length); }));
+  }
+  function tapColumn(c) {
+    const col = L.cols[c], m = col && col[0];
+    if (!m) return;
+    if (m.frozen) return flash(`얼음! ${m.frozen}번 더 내보내야 녹아요`);
+    if (m.link) {
+      const oc = L.cols.findIndex((cc, k) => k !== c && cc[0] && cc[0].link === m.link);
+      if (oc < 0) return flash('연결된 구슬이 아직 앞줄에 없어요');
+      if (!room(2)) return flash('벨트가 꽉 찼어요');
+      const other = L.cols[oc].shift(); col.shift();
+      return release([m, other]);
+    }
+    if (!room(1)) return flash('벨트가 꽉 찼어요');
+    release([col.shift()]);
+  }
+  function tapHold(i) {
+    const m = L.hold[i]; if (!m) return;
+    if (!room(1)) return flash('벨트가 꽉 찼어요');
+    L.hold[i] = null; release([m]);
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (!running) return;
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const hx0 = (W - holdW * HOLD) / 2;
+    if (y >= holdY && y < holdY + holdW) { const i = Math.floor((x - hx0) / holdW); if (i >= 0 && i < HOLD) tapHold(i); return; }
+    if (y >= colY && y < colY + rowH) tapColumn(Math.floor(x / colW));
+  });
 
   // ---------- simulation ----------
   function step(dt, now) {
-    const N = L.N, seg = N + 1, total = 4 * seg;
+    const evs = L.evs, total = trackLen(), N = L.N;
     for (const b of L.belt) {
       b.s += SPEED * dt;
-      while (b.ev < 4 * N) {               // lane events at s = k*seg + i, i = 1..N
-        const k = Math.floor(b.ev / N), i = b.ev % N + 1, es = k * seg + i;
-        if (b.s < es) break;
-        b.ev++;
+      while (b.ev < evs.length && b.s >= evs[b.ev].s) {
+        const e = evs[b.ev++];
         if (b.ammo <= 0) continue;
-        const t = target(k, i);
+        const t = target(e.side, e.i);
         if (t >= 0 && L.grid[t] === b.color) {
           L.grid[t] = -1; b.ammo--; L.left--;
-          const [bx, by] = toPx(...beltPos(es)), [tx, ty] = toPx(t % N, Math.floor(t / N));
+          const [bx, by] = toPx(...trackPos(e.s)), [tx, ty] = toPx(t % N, Math.floor(t / N));
           L.shots.push({ bx, by, tx, ty, color: L.colors[b.color], t0: now });
           L.pops.push({ x: tx, y: ty, color: L.colors[b.color], t0: now });
         }
       }
-      if (b.ammo <= 0) b.done = 'empty';
+      if (b.ammo <= 0) b.done = 'full';
       else if (b.s >= total) b.done = 'loop';
     }
     for (const b of L.belt.filter(b => b.done === 'loop')) {
-      const i = L.slots.indexOf(null);
-      if (i < 0) return lose('대기칸이 가득 찼어요.');
-      L.slots[i] = { color: b.color, ammo: b.ammo };
+      const i = L.hold.indexOf(null);
+      if (i < 0) return lose('보관대가 꽉 차서 충돌했어요!');
+      L.hold[i] = { color: b.color, ammo: b.ammo };
     }
     L.belt = L.belt.filter(b => !b.done);
-    L.shots = L.shots.filter(s => now - s.t0 < 150);
-    L.pops = L.pops.filter(p => now - p.t0 < 250);
-    $('left').textContent = L.left;
+    L.shots = L.shots.filter(s => now - s.t0 < 140);
+    L.pops = L.pops.filter(p => now - p.t0 < 260);
+    L.cols.forEach(col => { if (col[0]) col[0].hidden = false; });   // front row is always revealed
+    const pct = Math.floor((1 - L.left / L.total) * 100);
+    $('prog').style.width = pct + '%'; $('pct').textContent = pct + '%';
     if (L.left === 0) return win();
+    // nothing on the belt, nothing playable: thaw everything; if truly empty, lose
+    if (!L.belt.length) {
+      const fronts = L.cols.map(c => c[0]).filter(Boolean);
+      const any = fronts.some(m => !m.frozen) || L.hold.some(Boolean);
+      if (!any && fronts.length) fronts.forEach(m => m.frozen = 0);
+      if (!fronts.length && !L.hold.some(Boolean)) return lose('구슬이 다 떨어졌어요.');
+    }
   }
 
   // ---------- drawing ----------
-  function box(x, y, s, color, label, dim) {
-    g.globalAlpha = dim ? .35 : 1;
-    g.fillStyle = color; g.beginPath(); g.roundRect(x, y, s, s, Math.max(3, s * .18)); g.fill();
-    if (label != null) {
-      g.fillStyle = '#fff'; g.font = `800 ${Math.round(s * .42)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(label, x + s / 2, y + s / 2 + 1);
-    }
-    g.globalAlpha = 1;
+  function rbox(x, y, w, h, r, color, alpha = 1) {
+    g.globalAlpha = alpha; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.globalAlpha = 1;
+  }
+  function text(t, x, y, size, color = '#fff', weight = 800) {
+    g.fillStyle = color; g.font = `${weight} ${size}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1);
   }
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
+  function marble(m, x, y, s, front) {
+    const hidden = m.hidden && !front;
+    rbox(x, y, s, s, s * .22, hidden ? '#555' : L.colors[m.color], front ? 1 : .4);
+    text(hidden ? '?' : m.ammo, x + s / 2, y + s / 2, Math.round(s * .4));
+    if (m.frozen) {
+      g.globalAlpha = .75; rbox(x - 2, y - 2, s + 4, s + 4, s * .25, '#cfeefc'); g.globalAlpha = 1;
+      text('❄' + m.frozen, x + s / 2, y + s / 2, Math.round(s * .34), '#1b6c9a');
+    }
+  }
+
   function draw(now) {
-    const N = L.N, line = css('--line'), muted = css('--muted'), card = css('--card');
+    const { N, M } = L, line = css('--line'), muted = css('--muted'), card = css('--card'), track = css('--track');
     g.clearRect(0, 0, W, Hc);
-    // belt track
-    g.strokeStyle = line; g.lineWidth = cs * .9;
-    const [ax, ay] = toPx(-1, -1), [bx2, by2] = toPx(N, N);
-    g.strokeRect(ax, ay, bx2 - ax, by2 - ay);
-    // blocks
-    g.fillStyle = card; g.fillRect(ox, oy, N * cs, N * cs);
-    for (let i = 0; i < N * N; i++) if (L.grid[i] >= 0) {
+    // track ring
+    g.strokeStyle = track; g.lineWidth = cs * .95;
+    const [ax, ay] = toPx(-1, -1), [bx2, by2] = toPx(N, M);
+    g.beginPath(); g.roundRect(ax, ay, bx2 - ax, by2 - ay, cs * .6); g.stroke();
+    // board
+    g.fillStyle = card; g.fillRect(ox, oy, N * cs, M * cs);
+    for (let i = 0; i < N * M; i++) if (L.grid[i] >= 0) {
       g.fillStyle = L.colors[L.grid[i]];
       g.fillRect(ox + (i % N) * cs + .5, oy + Math.floor(i / N) * cs + .5, cs - 1, cs - 1);
     }
-    for (const p of L.pops) {
-      const k = (now - p.t0) / 250, s = cs * (1 - k);
-      g.globalAlpha = 1 - k; g.fillStyle = p.color; g.fillRect(p.x - s / 2, p.y - s / 2, s, s); g.globalAlpha = 1;
-    }
+    for (const p of L.pops) { const k = (now - p.t0) / 260, s = cs * (1 + k * .6); g.globalAlpha = 1 - k; g.fillStyle = p.color; g.fillRect(p.x - s / 2, p.y - s / 2, s, s); g.globalAlpha = 1; }
     for (const s of L.shots) { g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath(); g.moveTo(s.bx, s.by); g.lineTo(s.tx, s.ty); g.stroke(); }
-    // shooters on belt
-    for (const b of L.belt) { const [x, y] = toPx(...beltPos(b.s)), s = cs * 1.15; box(x - s / 2, y - s / 2, s, L.colors[b.color], b.ammo); }
-    // labels
-    g.fillStyle = muted; g.font = '600 12px system-ui'; g.textBaseline = 'bottom';
-    g.textAlign = 'left'; g.fillText('대기칸', 4, slotY - 6);
-    g.textAlign = 'right'; g.fillText(`벨트 ${L.belt.length}/${BELT_CAP}`, W - 4, slotY - 6);
-    // waiting slots
-    const sx0 = (W - slotW * SLOTS) / 2;
-    for (let i = 0; i < SLOTS; i++) {
-      const x = sx0 + i * slotW + 4, s = slotW - 8;
-      g.strokeStyle = line; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.roundRect(x, slotY, s, s, 8); g.stroke(); g.setLineDash([]);
-      const sh = L.slots[i]; if (sh) box(x, slotY, s, L.colors[sh.color], sh.ammo);
-    }
-    // lanes: front on top, next two dimmed
-    L.lanes.forEach((lane, li) => {
-      const s = Math.min(laneW - 16, slotW * .9 - 6);
-      for (let j = 0; j < Math.min(3, lane.length); j++) {
-        const sj = s - j * 6, x = li * laneW + (laneW - sj) / 2, y = laneY + j * (slotW * .9);
-        box(x, y, sj, L.colors[lane[j].color], lane[j].ammo, j > 0);
+    // snakes: head + body segments trailing along the track
+    for (const b of L.belt) {
+      const col = L.colors[b.color];
+      for (let j = SNAKE_LEN - 1; j >= 0; j--) {
+        const sj = b.s - j * .85; if (sj < 0) continue;
+        const [x, y] = toPx(...trackPos(sj)), s = cs * (j === 0 ? 1.25 : 1.0 - j * .08);
+        rbox(x - s / 2, y - s / 2, s, s, s * .25, col, j === 0 ? 1 : .85);
+        if (j === 0) text(b.ammo, x, y, Math.round(s * .5));
       }
-      if (lane.length > 3) { g.fillStyle = muted; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(`+${lane.length - 3}`, li * laneW + laneW / 2, laneY + 3 * slotW * .9 - 4); }
+    }
+    // holding area
+    const hx0 = (W - holdW * HOLD) / 2, used = L.hold.filter(Boolean).length;
+    text(`보관대 ${used}/${HOLD}`, W / 2, holdY - 12, 12, used >= HOLD - 1 ? '#e4572e' : muted, 700);
+    for (let i = 0; i < HOLD; i++) {
+      const x = hx0 + i * holdW + 4, s = holdW - 8;
+      g.strokeStyle = line; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.roundRect(x, holdY, s, s, 8); g.stroke(); g.setLineDash([]);
+      if (L.hold[i]) marble(L.hold[i], x, holdY, s, true);
+    }
+    // marble columns: front row tappable, second row preview
+    const ms = Math.min(colW - 14, rowH - 10);
+    const pos = (c, j) => [c * colW + (colW - ms) / 2, colY + j * rowH];
+    // link bars first (under marbles)
+    L.cols.forEach((col, c) => col.slice(0, 2).forEach((m, j) => {
+      if (!m.link || c === COLS - 1) return;
+      const o = L.cols[c + 1][j];
+      if (o && o.link === m.link) { const [x1, y1] = pos(c, j), [x2] = pos(c + 1, j); rbox(x1 + ms / 2, y1 + ms / 2 - 4, x2 - x1, 8, 4, '#888', j ? .4 : 1); }
+    }));
+    L.cols.forEach((col, c) => {
+      for (let j = 1; j >= 0; j--) if (col[j]) { const [x, y] = pos(c, j); marble(col[j], x, y, ms, j === 0); }
+      if (col.length > 2) text(`+${col.length - 2}`, c * colW + colW / 2, colY + rowH * 2 + 8, 11, muted, 700);
     });
     if (msg && now < msg.until) {
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.roundRect(W / 2 - 80, oy + N * cs / 2 - 18, 160, 36, 10); g.fill();
-      g.fillStyle = '#fff'; g.font = '700 14px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(msg.t, W / 2, oy + N * cs / 2);
+      const y = oy + M * cs / 2;
+      rbox(W / 2 - 120, y - 18, 240, 36, 10, 'rgba(0,0,0,.75)');
+      text(msg.t, W / 2, y, 14, '#fff', 700);
     }
   }
 
@@ -243,16 +297,20 @@
 
   // ---------- flow ----------
   function overlay(t, p, btn, fn) { $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn; $('ovBtn').onclick = fn; $('overlay').classList.add('show'); }
-  function start(lv) { level = lv; L = makeLevel(lv); layout(); $('lv').textContent = lv; $('left').textContent = L.left; $('overlay').classList.remove('show'); running = true; }
-  function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 지웠어요.`, '다음 레벨', () => start(level + 1)); }
-  function lose(why) { running = false; overlay('실패', `${why}<br>바깥쪽 색부터 순서대로 내보내 보세요.`, '다시 하기', () => start(level)); }
+  function start(lv) {
+    level = lv; L = makeLevel(lv); L.evs = events(); layout();
+    $('lv').textContent = lv; $('prog').style.width = '0%'; $('pct').textContent = '0%';
+    $('overlay').classList.remove('show'); running = true;
+  }
+  function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 먹었어요.`, '다음 레벨', () => start(level + 1)); }
+  function lose(why) { running = false; overlay('실패', `${why}<br>바깥쪽에 드러난 색부터 내보내 보세요.`, '다시 하기', () => start(level)); }
 
   $('ovBtn').onclick = () => start(1);
   $('restartBtn').onclick = () => start(level);
   window.addEventListener('resize', () => L && layout());
-  window.__game = { get L() { return L; }, get running() { return running; }, tapAt, get geo() { return { slotY, laneY, laneW, slotW, W }; } };
+  window.__game = { get L() { return L; }, get running() { return running; }, tapColumn, tapHold };
 
-  L = makeLevel(1); layout();
+  L = makeLevel(1); L.evs = events(); layout();
   requestAnimationFrame(frame);
 })();
 </script>
