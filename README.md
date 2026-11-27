@@ -1,5 +1,7 @@
 # Coloreat
 
+
+**플레이:** https://claude.ai/artifact/ADSRs25hZKRJFav5pwF4N3
 색 블록을 먹어 치우는 브라우저 퍼즐 게임. `index.html` 하나로 동작합니다(설치 불필요).
 Pixelora Flow 류(구슬 → 뱀이 판 둘레를 돌며 같은 색 블록을 먹는 방식)를 참고한 프로토타입이며, 이미지 없이 단색 네모 박스로만 구성됩니다.
 

@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Coloreat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
   :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; --track: #d9d3c7; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
+    :root:not([data-theme="light"]) { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
   }
+  :root[data-theme="dark"] { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   body { display: flex; justify-content: center; }
-  .app { width: 100%; max-width: 480px; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .app { width: 100%; max-width: 480px; padding-block: 10px 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; }
   header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; }
   header .mid { text-align: center; }
   header .mid b { font-size: 17px; }
@@ -305,7 +308,10 @@
   function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 먹었어요.`, '다음 레벨', () => start(level + 1)); }
   function lose(why) { running = false; overlay('실패', `${why}<br>바깥쪽에 드러난 색부터 내보내 보세요.`, '다시 하기', () => start(level)); }
 
-  $('ovBtn').onclick = () => start(1);
+  // keep the reached level across page updates
+  window.claude?.hot?.snapshot?.(() => ({ level }));
+  const boot = d => { level = (d && d.level) || 1; $('lv').textContent = level; $('ovBtn').onclick = () => start(level); };
+  window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
   $('restartBtn').onclick = () => start(level);
   window.addEventListener('resize', () => L && layout());
   window.__game = { get L() { return L; }, get running() { return running; }, tapColumn, tapHold };
