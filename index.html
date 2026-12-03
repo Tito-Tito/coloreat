@@ -50,7 +50,7 @@
     <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
       <h2 id="ovTitle">색을 먹어라!</h2>
-      <p id="ovText">구슬을 탭하면 뱀이 <b>아래 입구</b>로 들어와<br><b>같은 색</b> 블록을 파먹어요. 먹은 자리는 터널이 돼요.<br>판 위엔 5마리까지, 넘치면 보관대(5칸)에서 대기!<br>길 없는 뱀이 돌아올 때 보관대가 꽉 차 있으면 실패.</p>
+      <p id="ovText">구슬을 탭하면 뱀이 <b>아래 입구</b>로 들어와<br><b>같은 색</b> 블록을 파먹어요. 먹은 자리는 터널이 돼요.<br>판 위엔 5마리까지, 넘치면 보관대(5칸)에서 대기 → 탭해서 출전!<br>길 없는 뱀이 돌아올 때 보관대가 꽉 차 있으면 실패.</p>
       <div class="diff" id="diff">
         <button data-d="easy">Easy<small>12×12 · 3색</small></button>
         <button data-d="normal">Normal<small>16×16 · 5색</small></button>
@@ -67,13 +67,13 @@
   const cv = document.getElementById('cv'), g = cv.getContext('2d');
   const $ = id => document.getElementById(id);
   const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393', '#5d4037'];
-  const COLS = 5, HOLD = 5, MAX_ACTIVE = 5, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
+  const COLS = 5, ROWS = 3, HOLD = 5, MAX_ACTIVE = 5, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
 
   const DIFF = {
     easy:   { name: 'Easy',   N: 12, K: 3, links: 0, hidden: 0,   frozen: 0,   chunk: [12, 25], mix: .22 },
     normal: { name: 'Normal', N: 16, K: 5, links: 1, hidden: .12, frozen: 0,   chunk: [12, 25], mix: .22 },
     hard:   { name: 'Hard',   N: 20, K: 7, links: 2, hidden: .15, frozen: .08, chunk: [12, 25], mix: .22 },
-    expert: { name: 'Expert', N: 32, K: 7, links: 4, hidden: .18, frozen: .12, chunk: [20, 40], mix: .38 },
+    expert: { name: 'Expert', N: 32, K: 7, links: 4, triples: 2, hidden: .18, frozen: .12, chunk: [20, 40], mix: .38 },
   };
   let L, level = 1, diff = 'easy', running = false, last = 0, msg = null;
 
@@ -101,6 +101,12 @@
     const cols = Array.from({ length: COLS }, () => []);
     marbles.forEach((m, i) => cols[i % COLS].push({ color: m.color, ammo: m.ammo }));
     let linkId = 1;
+    for (let t = 0; t < (D.triples || 0) * 3; t++) {                               // 🔗 3 linked marbles (Expert)
+      if (linkId > D.triples) break;
+      const c = Math.floor(Math.random() * (COLS - 2)), j = 1 + Math.floor(Math.random() * 3);
+      const trio = [cols[c][j], cols[c + 1][j], cols[c + 2][j]];
+      if (trio.every(m => m && !m.link)) { trio.forEach(m => m.link = linkId); linkId++; }
+    }
     for (let t = 0; t < D.links; t++) {                                          // 🔗 linked pairs
       const c = Math.floor(Math.random() * (COLS - 1)), j = 1 + Math.floor(Math.random() * 3);
       const a = cols[c][j], b = cols[c + 1][j];
@@ -155,7 +161,7 @@
     holdY = oy + (M + 1) * cs + 30;
     colW = cssW / COLS; rowH = Math.min(colW * .82, 62);
     colY = holdY + holdW + 18;
-    Hc = colY + rowH * 2 + 22;
+    Hc = colY + rowH * ROWS + 22;
     W = cssW; const dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = Hc * dpr; cv.style.height = Hc + 'px';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -185,26 +191,19 @@
     if (!m) return;
     if (m.frozen) return flash(`얼음! ${m.frozen}번 더 내보내야 녹아요`);
     if (m.link) {
-      const oc = L.cols.findIndex((cc, k) => k !== c && cc[0] && cc[0].link === m.link);
-      if (oc < 0) return flash('연결된 구슬이 아직 앞줄에 없어요');
-      if (place([m, L.cols[oc][0]])) { col.shift(); L.cols[oc].shift(); }
+      const total = L.cols.reduce((n, cc) => n + cc.filter(x => x.link === m.link).length, 0);
+      const fronts = L.cols.map((cc, k) => k).filter(k => L.cols[k][0] && L.cols[k][0].link === m.link);
+      if (fronts.length < total) return flash(`연결된 구슬 ${total}개가 모두 앞줄에 와야 해요`);
+      if (place(fronts.map(k => L.cols[k][0]))) fronts.forEach(k => L.cols[k].shift());
       return;
     }
     if (place([m])) col.shift();
   }
-  // a waiting snake can also be sent in by hand
+  // waiting snakes only go in when tapped
   function tapHold(i) {
     const m = L.hold[i]; if (!m) return;
     if (boardFree() <= 0) return flash(`판 위 뱀은 ${MAX_ACTIVE}마리까지`);
     L.hold[i] = null; launch(m);
-  }
-  // waiting snakes enter on their own, oldest first, once there is room and a way to their colour
-  function autoEnter() {
-    const waiting = L.hold.map((m, i) => m && { m, i }).filter(Boolean).sort((a, b) => a.m.seq - b.m.seq);
-    for (const { m, i } of waiting) {
-      if (boardFree() <= 0) break;
-      if (reachable(m.color)) { L.hold[i] = null; launch(m); }
-    }
   }
   cv.addEventListener('pointerdown', e => {
     if (!running) return;
@@ -241,7 +240,6 @@
       flash('갈 길이 없어 보관대로 돌아왔어요');
     }
     L.snakes = L.snakes.filter(s => !s.done);
-    autoEnter();
     L.pops = L.pops.filter(p => now - p.t0 < 260);
     L.cols.forEach(col => { if (col[0]) col[0].hidden = false; });
     const pct = Math.floor((1 - L.left / L.total) * 100);
@@ -265,9 +263,10 @@
   }
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-  function marble(m, x, y, s, front) {
+  function marble(m, x, y, s, front, outline) {
     const hidden = m.hidden && !front;
-    rbox(x, y, s, s, s * .22, hidden ? '#555' : L.colors[m.color], front ? 1 : .4);
+    rbox(x, y, s, s, s * .22, hidden ? '#555' : L.colors[m.color]);
+    if (outline) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 3, y + 3, s - 6, s - 6, s * .18); g.stroke(); }
     text(hidden ? '?' : m.ammo, x + s / 2, y + s / 2, Math.round(s * .4));
     if (m.frozen) {
       g.globalAlpha = .75; rbox(x - 2, y - 2, s + 4, s + 4, s * .25, '#cfeefc'); g.globalAlpha = 1;
@@ -318,14 +317,27 @@
     // marble columns
     const ms = Math.min(colW - 14, rowH - 10);
     const pos = (c, j) => [c * colW + (colW - ms) / 2, colY + j * rowH];
-    L.cols.forEach((col, c) => col.slice(0, 2).forEach((m, j) => {
-      if (!m.link || c === COLS - 1) return;
-      const o = L.cols[c + 1][j];
-      if (o && o.link === m.link) { const [x1, y1] = pos(c, j), [x2] = pos(c + 1, j); rbox(x1 + ms / 2, y1 + ms / 2 - 4, x2 - x1, 8, 4, '#888', j ? .4 : 1); }
-    }));
+    // link bars: join every visible member of a group, even across rows; point at members still hidden deeper
+    const center = (c, j) => { const [x, y] = pos(c, j); return [x + ms / 2, y + ms / 2]; };
+    const groups = {};
+    L.cols.forEach((col, c) => col.forEach((m, j) => { if (m.link) (groups[m.link] = groups[m.link] || []).push({ c, j }); }));
+    g.lineCap = 'round';
+    Object.values(groups).forEach(mem => {
+      mem.sort((a, b) => a.c - b.c);
+      for (let k = 0; k + 1 < mem.length; k++) {
+        const a = mem[k], b = mem[k + 1], av = a.j < ROWS, bv = b.j < ROWS;
+        if (!av && !bv) continue;
+        const [x1, y1] = av ? center(a.c, a.j) : [a.c * colW + colW / 2, colY + rowH * ROWS];
+        const [x2, y2] = bv ? center(b.c, b.j) : [b.c * colW + colW / 2, colY + rowH * ROWS];
+        g.strokeStyle = '#8a8a8a'; g.lineWidth = 8; g.setLineDash(av && bv ? [] : [6, 6]);
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      }
+      g.setLineDash([]);
+    });
+    g.lineCap = 'butt';
     L.cols.forEach((col, c) => {
-      for (let j = 1; j >= 0; j--) if (col[j]) { const [x, y] = pos(c, j); marble(col[j], x, y, ms, j === 0); }
-      if (col.length > 2) text(`+${col.length - 2}`, c * colW + colW / 2, colY + rowH * 2 + 8, 11, muted, 700);
+      for (let j = Math.min(ROWS, col.length) - 1; j >= 0; j--) { const [x, y] = pos(c, j); marble(col[j], x, y, ms, j === 0, j === 0); }
+      if (col.length > ROWS) text(`+${col.length - ROWS}`, c * colW + colW / 2, colY + rowH * ROWS + 8, 11, muted, 700);
     });
     if (msg && now < msg.until) {
       const y = oy + M * cs / 2;
