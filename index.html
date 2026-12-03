@@ -66,7 +66,7 @@
   const cv = document.getElementById('cv'), g = cv.getContext('2d');
   const $ = id => document.getElementById(id);
   const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393', '#5d4037'];
-  const COLS = 5, HOLD = 5, MAX_ACTIVE = 3, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
+  const COLS = 5, HOLD = 5, MAX_ACTIVE = 5, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
 
   const DIFF = {
     easy:   { name: 'Easy',   N: 12, K: 3, links: 0, hidden: 0,   frozen: 0 },
@@ -146,8 +146,8 @@
   let cs, ox, oy, W, Hc, holdY, holdW, colY, colW, rowH;
   function layout() {
     const cssW = cv.parentElement.clientWidth, { N, M } = L;
-    cs = cssW / (N + 1);
-    ox = cs * .5; oy = cs * .5;
+    cs = cssW / (DIFF.hard.N + 1);          // same cell size on every difficulty: smaller pictures give a smaller board
+    ox = (cssW - N * cs) / 2; oy = cs * .5;
     holdW = Math.min(cssW / (HOLD + 1), 56);
     holdY = oy + (M + 1) * cs + 30;
     colW = cssW / COLS; rowH = Math.min(colW * .82, 62);
