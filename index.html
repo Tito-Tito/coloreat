@@ -32,8 +32,8 @@
   .overlay p { margin: 0; opacity: .92; line-height: 1.55; font-size: 14px; }
   button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
     padding: 8px 10px; border-radius: 10px; cursor: pointer; }
-  .diff { display: flex; gap: 8px; }
-  .diff button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.35); min-width: 84px; }
+  .diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: min(100%, 240px); }
+  .diff button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.35); min-width: 72px; padding: 7px 8px; }
   .diff button small { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
   .diff button.on { background: #fff; color: #111; border-color: #fff; }
   button.primary { background: #fff; color: #111; border-color: #fff; min-width: 160px; padding: 11px 14px; }
@@ -50,11 +50,12 @@
     <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
       <h2 id="ovTitle">색을 먹어라!</h2>
-      <p id="ovText">구슬을 탭하면 뱀이 <b>아래 입구</b>로 들어와<br><b>같은 색</b> 블록을 파먹어요. 먹은 자리는 터널이 돼요.<br>길이 없으면 보관대로, 보관대가 꽉 차면 실패!</p>
+      <p id="ovText">구슬을 탭하면 뱀이 <b>아래 입구</b>로 들어와<br><b>같은 색</b> 블록을 파먹어요. 먹은 자리는 터널이 돼요.<br>판 위엔 5마리까지, 넘치면 보관대(5칸)에서 대기!<br>길 없는 뱀이 돌아올 때 보관대가 꽉 차 있으면 실패.</p>
       <div class="diff" id="diff">
         <button data-d="easy">Easy<small>12×12 · 3색</small></button>
         <button data-d="normal">Normal<small>16×16 · 5색</small></button>
         <button data-d="hard">Hard<small>20×20 · 7색</small></button>
+        <button data-d="expert">Expert<small>32×32 · 7색</small></button>
       </div>
       <button class="primary" id="ovBtn">시작</button>
     </div>
@@ -69,9 +70,10 @@
   const COLS = 5, HOLD = 5, MAX_ACTIVE = 5, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
 
   const DIFF = {
-    easy:   { name: 'Easy',   N: 12, K: 3, links: 0, hidden: 0,   frozen: 0 },
-    normal: { name: 'Normal', N: 16, K: 5, links: 1, hidden: .12, frozen: 0 },
-    hard:   { name: 'Hard',   N: 20, K: 7, links: 2, hidden: .15, frozen: .08 },
+    easy:   { name: 'Easy',   N: 12, K: 3, links: 0, hidden: 0,   frozen: 0,   chunk: [12, 25], mix: .22 },
+    normal: { name: 'Normal', N: 16, K: 5, links: 1, hidden: .12, frozen: 0,   chunk: [12, 25], mix: .22 },
+    hard:   { name: 'Hard',   N: 20, K: 7, links: 2, hidden: .15, frozen: .08, chunk: [12, 25], mix: .22 },
+    expert: { name: 'Expert', N: 32, K: 7, links: 4, hidden: .18, frozen: .12, chunk: [20, 40], mix: .38 },
   };
   let L, level = 1, diff = 'easy', running = false, last = 0, msg = null;
 
@@ -82,15 +84,16 @@
     const grid = [];
     for (let r = 0; r < M; r++) for (let c = 0; c < N; c++) {
       const depth = Math.min(r / (M - 1), c / (N - 1), 1 - r / (M - 1), 1 - c / (N - 1)) * 2;   // 0 edge .. 1 center
-      const wob = (Math.sin(r * .9 + c * .6 + lv) + Math.cos(c * .8 - r * .4)) * .09 + (Math.random() - .5) * .22;
+      const wob = (Math.sin(r * .9 + c * .6 + lv) + Math.cos(c * .8 - r * .4)) * .09 + (Math.random() - .5) * D.mix;
       grid.push(Math.max(0, Math.min(K - 1, Math.floor((depth + wob) * K))));
     }
     const counts = new Array(K).fill(0); grid.forEach(b => counts[b]++);
     const marbles = [];
     counts.forEach((cnt, b) => {
       while (cnt > 0) {
-        let a = Math.min(cnt, 12 + Math.floor(Math.random() * 14));
-        if (cnt - a < 6) a = cnt;
+        const [lo, hi] = D.chunk;
+        let a = Math.min(cnt, lo + Math.floor(Math.random() * (hi - lo + 1)));
+        if (cnt - a < lo / 2) a = cnt;
         marbles.push({ color: b, ammo: a, order: b + Math.random() * 1.4 }); cnt -= a;
       }
     });
@@ -107,7 +110,7 @@
       if (j >= 1 && Math.random() < D.hidden) m.hidden = true;                        // ❓
       if (j >= 1 && !m.link && Math.random() < D.frozen) m.frozen = 2 + Math.floor(Math.random() * 3);  // ❄️
     }));
-    return { N, M, K, colors, grid, cols, snakes: [], hold: new Array(HOLD).fill(null), pops: [], total: N * M, left: N * M };
+    return { N, M, K, colors, grid, cols, snakes: [], hold: new Array(HOLD).fill(null), seq: 0, pops: [], total: N * M, left: N * M };
   }
 
   // ---------- pathfinding on the board ----------
@@ -146,7 +149,7 @@
   let cs, ox, oy, W, Hc, holdY, holdW, colY, colW, rowH;
   function layout() {
     const cssW = cv.parentElement.clientWidth, { N, M } = L;
-    cs = cssW / (DIFF.hard.N + 1);          // same cell size on every difficulty: smaller pictures give a smaller board
+    cs = Math.min(cssW / (DIFF.hard.N + 1), cssW / (N + 1));   // same cell size up to Hard; bigger boards shrink to fit
     ox = (cssW - N * cs) / 2; oy = cs * .5;
     holdW = Math.min(cssW / (HOLD + 1), 56);
     holdY = oy + (M + 1) * cs + 30;
@@ -161,14 +164,21 @@
 
   // ---------- actions ----------
   const flash = t => { msg = { t, until: performance.now() + 1100 }; };
-  const room = n => L.snakes.length + n <= MAX_ACTIVE;
-  function release(ms) {
-    ms.forEach((m, k) => {
-      const path = findPath(entryStarts(), m.color);
-      const start = path ? path[0] : [L.M, Math.floor(L.N / 2)];
-      L.snakes.push({ color: m.color, ammo: m.ammo, hist: [start], acc: 0, delay: k * .45, idle: 0 });
-    });
+  const boardFree = () => MAX_ACTIVE - L.snakes.length;
+  const holdFree = () => L.hold.filter(h => !h).length;
+  function launch(m, delay = 0) {
+    const path = findPath(entryStarts(), m.color);
+    const start = path ? path[0] : [L.M, Math.floor(L.N / 2)];
+    L.snakes.push({ color: m.color, ammo: m.ammo, hist: [start], acc: 0, delay });
+  }
+  const toHold = m => { L.hold[L.hold.indexOf(null)] = { color: m.color, ammo: m.ammo, seq: L.seq++ }; };
+  // marbles tapped from the columns: onto the board if there is room, else wait in the holding area
+  function place(ms) {
+    if (boardFree() + holdFree() < ms.length) return flash('판과 보관대가 모두 꽉 찼어요'), false;
+    let k = 0;
+    ms.forEach(m => { if (boardFree() > 0) launch(m, .45 * k++); else toHold(m); });
     L.cols.forEach(col => col.forEach(m => { if (m.frozen) m.frozen = Math.max(0, m.frozen - ms.length); }));
+    return true;
   }
   function tapColumn(c) {
     const col = L.cols[c], m = col && col[0];
@@ -177,17 +187,24 @@
     if (m.link) {
       const oc = L.cols.findIndex((cc, k) => k !== c && cc[0] && cc[0].link === m.link);
       if (oc < 0) return flash('연결된 구슬이 아직 앞줄에 없어요');
-      if (!room(2)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
-      const other = L.cols[oc].shift(); col.shift();
-      return release([m, other]);
+      if (place([m, L.cols[oc][0]])) { col.shift(); L.cols[oc].shift(); }
+      return;
     }
-    if (!room(1)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
-    release([col.shift()]);
+    if (place([m])) col.shift();
   }
+  // a waiting snake can also be sent in by hand
   function tapHold(i) {
     const m = L.hold[i]; if (!m) return;
-    if (!room(1)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
-    L.hold[i] = null; release([m]);
+    if (boardFree() <= 0) return flash(`판 위 뱀은 ${MAX_ACTIVE}마리까지`);
+    L.hold[i] = null; launch(m);
+  }
+  // waiting snakes enter on their own, oldest first, once there is room and a way to their colour
+  function autoEnter() {
+    const waiting = L.hold.map((m, i) => m && { m, i }).filter(Boolean).sort((a, b) => a.m.seq - b.m.seq);
+    for (const { m, i } of waiting) {
+      if (boardFree() <= 0) break;
+      if (reachable(m.color)) { L.hold[i] = null; launch(m); }
+    }
   }
   cv.addEventListener('pointerdown', e => {
     if (!running) return;
@@ -220,10 +237,11 @@
     for (const s of L.snakes.filter(s => s.done === 'stuck')) {
       const i = L.hold.indexOf(null);
       if (i < 0) return lose('보관대가 꽉 차서 충돌했어요!');
-      L.hold[i] = { color: s.color, ammo: s.ammo };
+      L.hold[i] = { color: s.color, ammo: s.ammo, seq: L.seq++ };
       flash('갈 길이 없어 보관대로 돌아왔어요');
     }
     L.snakes = L.snakes.filter(s => !s.done);
+    autoEnter();
     L.pops = L.pops.filter(p => now - p.t0 < 260);
     L.cols.forEach(col => { if (col[0]) col[0].hidden = false; });
     const pct = Math.floor((1 - L.left / L.total) * 100);
@@ -234,6 +252,7 @@
       const any = fronts.some(m => !m.frozen) || L.hold.some(Boolean);
       if (!any && fronts.length) fronts.forEach(m => m.frozen = 0);
       if (!fronts.length && !L.hold.some(Boolean)) return lose('구슬이 다 떨어졌어요.');
+      if (!fronts.length && L.hold.every(m => !m || !reachable(m.color))) return lose('보관대의 뱀이 갈 길이 없어요.');
     }
   }
 
