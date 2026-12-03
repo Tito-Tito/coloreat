@@ -32,6 +32,10 @@
   .overlay p { margin: 0; opacity: .92; line-height: 1.55; font-size: 14px; }
   button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg);
     padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+  .diff { display: flex; gap: 8px; }
+  .diff button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.35); min-width: 84px; }
+  .diff button small { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
+  .diff button.on { background: #fff; color: #111; border-color: #fff; }
   button.primary { background: #fff; color: #111; border-color: #fff; min-width: 160px; padding: 11px 14px; }
 </style>
 </head>
@@ -39,14 +43,19 @@
 <div class="app">
   <header>
     <span></span>
-    <div class="mid"><b>레벨 <span id="lv">1</span></b><div class="prog"><i id="prog"></i></div><span class="pct" id="pct">0%</span></div>
+    <div class="mid"><b><span id="dname">Easy</span> · 레벨 <span id="lv">1</span></b><div class="prog"><i id="prog"></i></div><span class="pct" id="pct">0%</span></div>
     <button id="restartBtn" aria-label="다시">↺</button>
   </header>
   <div class="stage">
     <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
       <h2 id="ovTitle">색을 먹어라!</h2>
-      <p id="ovText">맨 앞줄 구슬을 탭하면 그 색 뱀이 판 <b>아래 입구</b>로 들어옵니다.<br>뱀은 빈 칸과 <b>같은 색</b> 블록 위로만 움직이며 블록을 파먹어요.<br>숫자는 먹을 수 있는 개수. 먹은 자리는 터널이 됩니다.<br>갈 수 있는 같은 색이 없으면 보관대(5칸)로 돌아오고,<br>보관대가 꽉 찬 채 또 돌아오면 <b>충돌</b>로 실패!<br><br>🔗 연결된 구슬은 함께 나가고, ❓는 앞줄에 와야 색이 보이며,<br>❄️ 얼음 구슬은 숫자만큼 다른 구슬을 내보내면 녹아요.</p>
+      <p id="ovText">구슬을 탭하면 뱀이 <b>아래 입구</b>로 들어와<br><b>같은 색</b> 블록을 파먹어요. 먹은 자리는 터널이 돼요.<br>길이 없으면 보관대로, 보관대가 꽉 차면 실패!</p>
+      <div class="diff" id="diff">
+        <button data-d="easy">Easy<small>12×12 · 3색</small></button>
+        <button data-d="normal">Normal<small>16×16 · 5색</small></button>
+        <button data-d="hard">Hard<small>20×20 · 7색</small></button>
+      </div>
       <button class="primary" id="ovBtn">시작</button>
     </div>
   </div>
@@ -59,11 +68,16 @@
   const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393', '#5d4037'];
   const COLS = 5, HOLD = 5, MAX_ACTIVE = 3, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
 
-  let L, level = 1, running = false, last = 0, msg = null;
+  const DIFF = {
+    easy:   { name: 'Easy',   N: 12, K: 3, links: 0, hidden: 0,   frozen: 0 },
+    normal: { name: 'Normal', N: 16, K: 5, links: 1, hidden: .12, frozen: 0 },
+    hard:   { name: 'Hard',   N: 20, K: 7, links: 2, hidden: .15, frozen: .08 },
+  };
+  let L, level = 1, diff = 'easy', running = false, last = 0, msg = null;
 
   // ---------- level generation (plain boxes only) ----------
   function makeLevel(lv) {
-    const N = Math.min(10 + lv * 2, 20), M = Math.round(N * 1.25), K = Math.min(3 + lv, 7);
+    const D = DIFF[diff], N = D.N, M = N, K = D.K;   // square board
     const colors = PALETTE.slice().sort(() => Math.random() - .5).slice(0, K);
     const grid = [];
     for (let r = 0; r < M; r++) for (let c = 0; c < N; c++) {
@@ -84,14 +98,14 @@
     const cols = Array.from({ length: COLS }, () => []);
     marbles.forEach((m, i) => cols[i % COLS].push({ color: m.color, ammo: m.ammo }));
     let linkId = 1;
-    if (lv >= 2) for (let t = 0; t < 1 + Math.floor(lv / 2); t++) {             // 🔗 linked pairs
+    for (let t = 0; t < D.links; t++) {                                          // 🔗 linked pairs
       const c = Math.floor(Math.random() * (COLS - 1)), j = 1 + Math.floor(Math.random() * 3);
       const a = cols[c][j], b = cols[c + 1][j];
       if (a && b && !a.link && !b.link) { a.link = b.link = linkId++; }
     }
     cols.forEach(col => col.forEach((m, j) => {
-      if (j >= 1 && Math.random() < .12) m.hidden = true;                        // ❓
-      if (lv >= 3 && j >= 1 && !m.link && Math.random() < .08) m.frozen = 2 + Math.floor(Math.random() * 3);  // ❄️
+      if (j >= 1 && Math.random() < D.hidden) m.hidden = true;                        // ❓
+      if (j >= 1 && !m.link && Math.random() < D.frozen) m.frozen = 2 + Math.floor(Math.random() * 3);  // ❄️
     }));
     return { N, M, K, colors, grid, cols, snakes: [], hold: new Array(HOLD).fill(null), pops: [], total: N * M, left: N * M };
   }
@@ -312,19 +326,27 @@
   function overlay(t, p, btn, fn) { $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn; $('ovBtn').onclick = fn; $('overlay').classList.add('show'); }
   function start(lv) {
     level = lv; L = makeLevel(lv); layout();
-    $('lv').textContent = lv; $('prog').style.width = '0%'; $('pct').textContent = '0%';
+    $('lv').textContent = lv; $('dname').textContent = DIFF[diff].name; $('prog').style.width = '0%'; $('pct').textContent = '0%';
     $('overlay').classList.remove('show'); running = true;
   }
   function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 먹었어요.`, '다음 레벨', () => start(level + 1)); }
   function lose(why) { running = false; overlay('실패', `${why}<br>입구에서 닿을 수 있는 색부터 내보내 보세요.`, '다시 하기', () => start(level)); }
 
   $('restartBtn').onclick = () => start(level);
+  // difficulty picker in the overlay; changing it restarts from level 1
+  function markDiff() { document.querySelectorAll('#diff button').forEach(b => b.classList.toggle('on', b.dataset.d === diff)); $('dname').textContent = DIFF[diff].name; }
+  document.querySelectorAll('#diff button').forEach(b => b.onclick = () => {
+    if (b.dataset.d === diff) return;
+    diff = b.dataset.d; level = 1; markDiff(); $('lv').textContent = 1;
+    $('ovBtn').textContent = '시작'; $('ovBtn').onclick = () => start(1);
+    L = makeLevel(1); layout();
+  });
   window.addEventListener('resize', () => L && layout());
   window.__game = { get L() { return L; }, get running() { return running; }, tapColumn, tapHold, reachable };
 
   // keep the reached level across page updates
-  window.claude?.hot?.snapshot?.(() => ({ level }));
-  const boot = d => { level = (d && d.level) || 1; $('lv').textContent = level; $('ovBtn').onclick = () => start(level); };
+  window.claude?.hot?.snapshot?.(() => ({ level, diff }));
+  const boot = d => { level = (d && d.level) || 1; if (d && DIFF[d.diff]) diff = d.diff; markDiff(); $('lv').textContent = level; L = makeLevel(level); layout(); $('ovBtn').onclick = () => start(level); };
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 
   L = makeLevel(level); layout();
