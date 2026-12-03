@@ -6,11 +6,11 @@
 <title>Coloreat</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-  :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; --track: #d9d3c7; }
+  :root { --bg: #f4f1ea; --fg: #1d1b18; --muted: #77716a; --card: #ffffff; --line: #e2ddd3; --track: #d9d3c7; --hole: #efeae0; }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
+    :root:not([data-theme="light"]) { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; --hole: #2b2825; }
   }
-  :root[data-theme="dark"] { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; }
+  :root[data-theme="dark"] { --bg: #161513; --fg: #f2eee8; --muted: #9d968d; --card: #22201d; --line: #36332f; --track: #3a3632; --hole: #2b2825; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
@@ -46,7 +46,7 @@
     <canvas id="cv"></canvas>
     <div class="overlay show" id="overlay">
       <h2 id="ovTitle">색을 먹어라!</h2>
-      <p id="ovText">맨 앞줄 구슬을 탭하면 그 색 뱀이 나와 판 둘레를 돕니다.<br>뱀은 정면에 보이는 <b>같은 색</b> 블록을 먹어요. 숫자는 먹을 수 있는 개수.<br>다 못 먹고 한 바퀴 돌면 보관대(5칸)로 들어가고,<br>보관대가 꽉 찬 채 또 돌아오면 <b>충돌</b>로 실패!<br><br>🔗 연결된 구슬은 함께 나가고, ❓는 앞줄에 와야 색이 보이며,<br>❄️ 얼음 구슬은 숫자만큼 다른 구슬을 내보내면 녹아요.</p>
+      <p id="ovText">맨 앞줄 구슬을 탭하면 그 색 뱀이 판 <b>아래 입구</b>로 들어옵니다.<br>뱀은 빈 칸과 <b>같은 색</b> 블록 위로만 움직이며 블록을 파먹어요.<br>숫자는 먹을 수 있는 개수. 먹은 자리는 터널이 됩니다.<br>갈 수 있는 같은 색이 없으면 보관대(5칸)로 돌아오고,<br>보관대가 꽉 찬 채 또 돌아오면 <b>충돌</b>로 실패!<br><br>🔗 연결된 구슬은 함께 나가고, ❓는 앞줄에 와야 색이 보이며,<br>❄️ 얼음 구슬은 숫자만큼 다른 구슬을 내보내면 녹아요.</p>
       <button class="primary" id="ovBtn">시작</button>
     </div>
   </div>
@@ -57,7 +57,7 @@
   const cv = document.getElementById('cv'), g = cv.getContext('2d');
   const $ = id => document.getElementById(id);
   const PALETTE = ['#e4572e', '#2e86de', '#f3a712', '#29a35a', '#8e44ad', '#16b5b5', '#e84393', '#5d4037'];
-  const COLS = 5, HOLD = 5, BELT_CAP = 4, SPEED = 9, SNAKE_LEN = 4;  // speed in cells/sec
+  const COLS = 5, HOLD = 5, MAX_ACTIVE = 3, SPEED = 11, SEG = 5;  // speed in cells/sec, SEG = drawn body length
 
   let L, level = 1, running = false, last = 0, msg = null;
 
@@ -71,7 +71,6 @@
       const wob = (Math.sin(r * .9 + c * .6 + lv) + Math.cos(c * .8 - r * .4)) * .09 + (Math.random() - .5) * .22;
       grid.push(Math.max(0, Math.min(K - 1, Math.floor((depth + wob) * K))));
     }
-    // marbles: split each color's blocks into chunks
     const counts = new Array(K).fill(0); grid.forEach(b => counts[b]++);
     const marbles = [];
     counts.forEach((cnt, b) => {
@@ -84,28 +83,59 @@
     marbles.sort((a, b) => a.order - b.order);   // outer colors tend to come first
     const cols = Array.from({ length: COLS }, () => []);
     marbles.forEach((m, i) => cols[i % COLS].push({ color: m.color, ammo: m.ammo }));
-    // special marbles
     let linkId = 1;
-    if (lv >= 2) for (let t = 0; t < 1 + Math.floor(lv / 2); t++) {             // linked pairs
+    if (lv >= 2) for (let t = 0; t < 1 + Math.floor(lv / 2); t++) {             // 🔗 linked pairs
       const c = Math.floor(Math.random() * (COLS - 1)), j = 1 + Math.floor(Math.random() * 3);
       const a = cols[c][j], b = cols[c + 1][j];
       if (a && b && !a.link && !b.link) { a.link = b.link = linkId++; }
     }
     cols.forEach(col => col.forEach((m, j) => {
-      if (j >= 1 && Math.random() < .12) m.hidden = true;                        // ❓ until it reaches the front
-      if (lv >= 3 && j >= 1 && !m.link && Math.random() < .08) m.frozen = 2 + Math.floor(Math.random() * 3);
+      if (j >= 1 && Math.random() < .12) m.hidden = true;                        // ❓
+      if (lv >= 3 && j >= 1 && !m.link && Math.random() < .08) m.frozen = 2 + Math.floor(Math.random() * 3);  // ❄️
     }));
-    return { N, M, K, colors, grid, cols, belt: [], hold: new Array(HOLD).fill(null), shots: [], pops: [], total: N * M, left: N * M };
+    return { N, M, K, colors, grid, cols, snakes: [], hold: new Array(HOLD).fill(null), pops: [], total: N * M, left: N * M };
   }
+
+  // ---------- pathfinding on the board ----------
+  // cells (r, c) with r in 0..M-1 are the board; r === M is the entry row under the board (always open)
+  function open(r, c, color) {
+    if (c < 0 || c >= L.N || r < 0 || r > L.M) return false;
+    if (r === L.M) return true;
+    const v = L.grid[r * L.N + c];
+    return v < 0 || v === color;
+  }
+  const isFood = (r, c, color) => r < L.M && L.grid[r * L.N + c] === color;
+  const DIRS = [[-1, 0], [0, -1], [0, 1], [1, 0]];   // prefer moving up into the board
+  // BFS from one or more starts to the nearest block of `color`; returns the path (excluding the start) or null
+  function findPath(starts, color) {
+    const { N, M } = L, W = M + 1, prev = new Int32Array(W * N).fill(-2), q = [];
+    for (const [r, c] of starts) { prev[r * N + c] = -1; q.push(r * N + c); }
+    for (let h = 0; h < q.length; h++) {
+      const id = q[h], r = Math.floor(id / N), c = id % N;
+      if (isFood(r, c, color) && prev[id] !== -1) {
+        const path = []; let k = id;
+        while (prev[k] !== -1) { path.push([Math.floor(k / N), k % N]); k = prev[k]; }
+        path.push([Math.floor(k / N), k % N]);
+        return path.reverse();   // path[0] is the start used
+      }
+      for (const [dr, dc] of DIRS) {
+        const nr = r + dr, nc = c + dc;
+        if (open(nr, nc, color) && prev[nr * N + nc] === -2) { prev[nr * N + nc] = id; q.push(nr * N + nc); }
+      }
+    }
+    return null;
+  }
+  const entryStarts = () => Array.from({ length: L.N }, (_, c) => [L.M, c]);
+  const reachable = color => !!findPath(entryStarts(), color);
 
   // ---------- geometry ----------
   let cs, ox, oy, W, Hc, holdY, holdW, colY, colW, rowH;
   function layout() {
     const cssW = cv.parentElement.clientWidth, { N, M } = L;
-    cs = cssW / (N + 3);
-    ox = cs * 1.5; oy = cs * 1.5;
+    cs = cssW / (N + 1);
+    ox = cs * .5; oy = cs * .5;
     holdW = Math.min(cssW / (HOLD + 1), 56);
-    holdY = oy + (M + 1.5) * cs + 24;
+    holdY = oy + (M + 1) * cs + 30;
     colW = cssW / COLS; rowH = Math.min(colW * .82, 62);
     colY = holdY + holdW + 18;
     Hc = colY + rowH * 2 + 22;
@@ -113,43 +143,17 @@
     cv.width = W * dpr; cv.height = Hc * dpr; cv.style.height = Hc + 'px';
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  // track around the board, in cell coords; cells are 0..N-1 × 0..M-1, track at -1 and N / M
-  function sideLens() { const { N, M } = L; return [N + 1, M + 1, N + 1, M + 1]; }
-  function trackLen() { return 2 * (L.N + L.M + 2); }
-  function trackPos(s) {
-    const { N, M } = L, [a, b, c] = sideLens();
-    s = Math.max(0, s);
-    if (s < a) return [-1 + s, M];                 // bottom →
-    s -= a; if (s < b) return [N, M - s];          // right ↑
-    s -= b; if (s < c) return [N - s, -1];         // top ←
-    s -= c; return [-1, -1 + s];                   // left ↓
-  }
-  const toPx = (x, y) => [ox + (x + .5) * cs, oy + (y + .5) * cs];
-  // lane events: for each side, one per row/column; returns list of {s, side, i}
-  function events() {
-    const { N, M } = L, lens = sideLens(), evs = []; let base = 0;
-    [N, M, N, M].forEach((n, side) => { for (let i = 1; i <= n; i++) evs.push({ s: base + i, side, i }); base += lens[side]; });
-    return evs;
-  }
-  function target(side, i) {
-    const { N, M, grid: G } = L;
-    if (side === 0) { const c = i - 1; for (let r = M - 1; r >= 0; r--) if (G[r * N + c] >= 0) return r * N + c; }
-    if (side === 1) { const r = M - i; for (let c = N - 1; c >= 0; c--) if (G[r * N + c] >= 0) return r * N + c; }
-    if (side === 2) { const c = N - i; for (let r = 0; r < M; r++) if (G[r * N + c] >= 0) return r * N + c; }
-    if (side === 3) { const r = i - 1; for (let c = 0; c < N; c++) if (G[r * N + c] >= 0) return r * N + c; }
-    return -1;
-  }
+  const toPx = (r, c) => [ox + (c + .5) * cs, oy + (r + .5) * cs];
 
   // ---------- actions ----------
-  const flash = t => { msg = { t, until: performance.now() + 1000 }; };
-  function room(n) {
-    if (L.belt.length + n > BELT_CAP) return false;
-    return L.belt.every(b => b.s > SNAKE_LEN * n + .5);
-  }
+  const flash = t => { msg = { t, until: performance.now() + 1100 }; };
+  const room = n => L.snakes.length + n <= MAX_ACTIVE;
   function release(ms) {
-    // ms launched in order; each one trails the previous
-    ms.forEach((m, k) => L.belt.push({ color: m.color, ammo: m.ammo, s: -k * (SNAKE_LEN + .6), ev: 0 }));
-    // launching thaws frozen marbles a step
+    ms.forEach((m, k) => {
+      const path = findPath(entryStarts(), m.color);
+      const start = path ? path[0] : [L.M, Math.floor(L.N / 2)];
+      L.snakes.push({ color: m.color, ammo: m.ammo, hist: [start], acc: 0, delay: k * .45, idle: 0 });
+    });
     L.cols.forEach(col => col.forEach(m => { if (m.frozen) m.frozen = Math.max(0, m.frozen - ms.length); }));
   }
   function tapColumn(c) {
@@ -159,16 +163,16 @@
     if (m.link) {
       const oc = L.cols.findIndex((cc, k) => k !== c && cc[0] && cc[0].link === m.link);
       if (oc < 0) return flash('연결된 구슬이 아직 앞줄에 없어요');
-      if (!room(2)) return flash('벨트가 꽉 찼어요');
+      if (!room(2)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
       const other = L.cols[oc].shift(); col.shift();
       return release([m, other]);
     }
-    if (!room(1)) return flash('벨트가 꽉 찼어요');
+    if (!room(1)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
     release([col.shift()]);
   }
   function tapHold(i) {
     const m = L.hold[i]; if (!m) return;
-    if (!room(1)) return flash('벨트가 꽉 찼어요');
+    if (!room(1)) return flash(`뱀은 동시에 ${MAX_ACTIVE}마리까지`);
     L.hold[i] = null; release([m]);
   }
   cv.addEventListener('pointerdown', e => {
@@ -180,38 +184,38 @@
   });
 
   // ---------- simulation ----------
-  function step(dt, now) {
-    const evs = L.evs, total = trackLen(), N = L.N;
-    for (const b of L.belt) {
-      b.s += SPEED * dt;
-      while (b.ev < evs.length && b.s >= evs[b.ev].s) {
-        const e = evs[b.ev++];
-        if (b.ammo <= 0) continue;
-        const t = target(e.side, e.i);
-        if (t >= 0 && L.grid[t] === b.color) {
-          L.grid[t] = -1; b.ammo--; L.left--;
-          const [bx, by] = toPx(...trackPos(e.s)), [tx, ty] = toPx(t % N, Math.floor(t / N));
-          L.shots.push({ bx, by, tx, ty, color: L.colors[b.color], t0: now });
-          L.pops.push({ x: tx, y: ty, color: L.colors[b.color], t0: now });
-        }
-      }
-      if (b.ammo <= 0) b.done = 'full';
-      else if (b.s >= total) b.done = 'loop';
+  function moveSnake(s, now) {
+    const head = s.hist[s.hist.length - 1];
+    const path = findPath([head], s.color);
+    if (!path) { s.done = 'stuck'; return; }
+    const [r, c] = path[1];
+    s.hist.push([r, c]); if (s.hist.length > SEG + 1) s.hist.shift();
+    if (isFood(r, c, s.color)) {
+      L.grid[r * L.N + c] = -1; s.ammo--; L.left--;
+      const [x, y] = toPx(r, c); L.pops.push({ x, y, color: L.colors[s.color], t0: now });
+      if (s.ammo <= 0) s.done = 'full';
     }
-    for (const b of L.belt.filter(b => b.done === 'loop')) {
+  }
+  function step(dt, now) {
+    for (const s of L.snakes) {
+      if (s.delay > 0) { s.delay -= dt; continue; }
+      s.acc += SPEED * dt;
+      while (s.acc >= 1 && !s.done) { s.acc -= 1; moveSnake(s, now); }
+      if (s.done) s.acc = 0;
+    }
+    for (const s of L.snakes.filter(s => s.done === 'stuck')) {
       const i = L.hold.indexOf(null);
       if (i < 0) return lose('보관대가 꽉 차서 충돌했어요!');
-      L.hold[i] = { color: b.color, ammo: b.ammo };
+      L.hold[i] = { color: s.color, ammo: s.ammo };
+      flash('갈 길이 없어 보관대로 돌아왔어요');
     }
-    L.belt = L.belt.filter(b => !b.done);
-    L.shots = L.shots.filter(s => now - s.t0 < 140);
+    L.snakes = L.snakes.filter(s => !s.done);
     L.pops = L.pops.filter(p => now - p.t0 < 260);
-    L.cols.forEach(col => { if (col[0]) col[0].hidden = false; });   // front row is always revealed
+    L.cols.forEach(col => { if (col[0]) col[0].hidden = false; });
     const pct = Math.floor((1 - L.left / L.total) * 100);
     $('prog').style.width = pct + '%'; $('pct').textContent = pct + '%';
     if (L.left === 0) return win();
-    // nothing on the belt, nothing playable: thaw everything; if truly empty, lose
-    if (!L.belt.length) {
+    if (!L.snakes.length) {
       const fronts = L.cols.map(c => c[0]).filter(Boolean);
       const any = fronts.some(m => !m.frozen) || L.hold.some(Boolean);
       if (!any && fronts.length) fronts.forEach(m => m.frozen = 0);
@@ -237,44 +241,50 @@
       text('❄' + m.frozen, x + s / 2, y + s / 2, Math.round(s * .34), '#1b6c9a');
     }
   }
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
   function draw(now) {
-    const { N, M } = L, line = css('--line'), muted = css('--muted'), card = css('--card'), track = css('--track');
+    const { N, M } = L, line = css('--line'), muted = css('--muted'), card = css('--card'), track = css('--track'), hole = css('--hole');
     g.clearRect(0, 0, W, Hc);
-    // track ring
-    g.strokeStyle = track; g.lineWidth = cs * .95;
-    const [ax, ay] = toPx(-1, -1), [bx2, by2] = toPx(N, M);
-    g.beginPath(); g.roundRect(ax, ay, bx2 - ax, by2 - ay, cs * .6); g.stroke();
-    // board
-    g.fillStyle = card; g.fillRect(ox, oy, N * cs, M * cs);
+    // board frame + entry strip below it
+    rbox(ox - 4, oy - 4, N * cs + 8, (M + 1) * cs + 8, 10, track);
+    g.fillStyle = hole; g.fillRect(ox, oy, N * cs, M * cs);
+    g.fillStyle = card; g.fillRect(ox, oy + M * cs, N * cs, cs);
+    for (let c = 0; c < N; c++) { const [x, y] = toPx(M, c); text('▲', x, y, Math.round(cs * .42), line, 700); }
+    // blocks (emptied cells show the tunnel colour)
     for (let i = 0; i < N * M; i++) if (L.grid[i] >= 0) {
       g.fillStyle = L.colors[L.grid[i]];
       g.fillRect(ox + (i % N) * cs + .5, oy + Math.floor(i / N) * cs + .5, cs - 1, cs - 1);
     }
     for (const p of L.pops) { const k = (now - p.t0) / 260, s = cs * (1 + k * .6); g.globalAlpha = 1 - k; g.fillStyle = p.color; g.fillRect(p.x - s / 2, p.y - s / 2, s, s); g.globalAlpha = 1; }
-    for (const s of L.shots) { g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath(); g.moveTo(s.bx, s.by); g.lineTo(s.tx, s.ty); g.stroke(); }
-    // snakes: head + body segments trailing along the track
-    for (const b of L.belt) {
-      const col = L.colors[b.color];
-      for (let j = SNAKE_LEN - 1; j >= 0; j--) {
-        const sj = b.s - j * .85; if (sj < 0) continue;
-        const [x, y] = toPx(...trackPos(sj)), s = cs * (j === 0 ? 1.25 : 1.0 - j * .08);
-        rbox(x - s / 2, y - s / 2, s, s, s * .25, col, j === 0 ? 1 : .85);
-        if (j === 0) text(b.ammo, x, y, Math.round(s * .5));
+    // snakes: body follows the cells it passed, head slides between cells
+    for (const s of L.snakes) {
+      if (s.delay > 0) continue;
+      const h = s.hist, n = h.length, t = Math.min(1, s.acc), col = L.colors[s.color];
+      const pts = [];
+      for (let j = 0; j < Math.min(SEG, n); j++) {
+        const a = h[n - 1 - j], b = h[n - 2 - j];
+        pts.push(b ? lerp(b, a, t) : a);   // slide from the previous cell into the current one
+      }
+      for (let j = pts.length - 1; j >= 0; j--) {
+        const [x, y] = toPx(...pts[j]), sz = cs * (j === 0 ? 1.15 : .95 - j * .06);
+        g.strokeStyle = '#fff'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(x - sz / 2, y - sz / 2, sz, sz, sz * .28); g.fillStyle = col; g.fill(); g.stroke();
+        if (j === 0) text(s.ammo, x, y, Math.round(sz * .52));
       }
     }
     // holding area
     const hx0 = (W - holdW * HOLD) / 2, used = L.hold.filter(Boolean).length;
-    text(`보관대 ${used}/${HOLD}`, W / 2, holdY - 12, 12, used >= HOLD - 1 ? '#e4572e' : muted, 700);
+    text(`보관대 ${used}/${HOLD}`, W / 2 - 50, holdY - 13, 12, used >= HOLD - 1 ? '#e4572e' : muted, 700);
+    text(`판 위 뱀 ${L.snakes.length}/${MAX_ACTIVE}`, W / 2 + 50, holdY - 13, 12, muted, 700);
     for (let i = 0; i < HOLD; i++) {
       const x = hx0 + i * holdW + 4, s = holdW - 8;
       g.strokeStyle = line; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.roundRect(x, holdY, s, s, 8); g.stroke(); g.setLineDash([]);
       if (L.hold[i]) marble(L.hold[i], x, holdY, s, true);
     }
-    // marble columns: front row tappable, second row preview
+    // marble columns
     const ms = Math.min(colW - 14, rowH - 10);
     const pos = (c, j) => [c * colW + (colW - ms) / 2, colY + j * rowH];
-    // link bars first (under marbles)
     L.cols.forEach((col, c) => col.slice(0, 2).forEach((m, j) => {
       if (!m.link || c === COLS - 1) return;
       const o = L.cols[c + 1][j];
@@ -286,7 +296,7 @@
     });
     if (msg && now < msg.until) {
       const y = oy + M * cs / 2;
-      rbox(W / 2 - 120, y - 18, 240, 36, 10, 'rgba(0,0,0,.75)');
+      rbox(W / 2 - 125, y - 18, 250, 36, 10, 'rgba(0,0,0,.75)');
       text(msg.t, W / 2, y, 14, '#fff', 700);
     }
   }
@@ -301,22 +311,23 @@
   // ---------- flow ----------
   function overlay(t, p, btn, fn) { $('ovTitle').textContent = t; $('ovText').innerHTML = p; $('ovBtn').textContent = btn; $('ovBtn').onclick = fn; $('overlay').classList.add('show'); }
   function start(lv) {
-    level = lv; L = makeLevel(lv); L.evs = events(); layout();
+    level = lv; L = makeLevel(lv); layout();
     $('lv').textContent = lv; $('prog').style.width = '0%'; $('pct').textContent = '0%';
     $('overlay').classList.remove('show'); running = true;
   }
   function win() { running = false; overlay('클리어! 🎉', `레벨 ${level}의 블록을 전부 먹었어요.`, '다음 레벨', () => start(level + 1)); }
-  function lose(why) { running = false; overlay('실패', `${why}<br>바깥쪽에 드러난 색부터 내보내 보세요.`, '다시 하기', () => start(level)); }
+  function lose(why) { running = false; overlay('실패', `${why}<br>입구에서 닿을 수 있는 색부터 내보내 보세요.`, '다시 하기', () => start(level)); }
+
+  $('restartBtn').onclick = () => start(level);
+  window.addEventListener('resize', () => L && layout());
+  window.__game = { get L() { return L; }, get running() { return running; }, tapColumn, tapHold, reachable };
 
   // keep the reached level across page updates
   window.claude?.hot?.snapshot?.(() => ({ level }));
   const boot = d => { level = (d && d.level) || 1; $('lv').textContent = level; $('ovBtn').onclick = () => start(level); };
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
-  $('restartBtn').onclick = () => start(level);
-  window.addEventListener('resize', () => L && layout());
-  window.__game = { get L() { return L; }, get running() { return running; }, tapColumn, tapHold };
 
-  L = makeLevel(1); L.evs = events(); layout();
+  L = makeLevel(level); layout();
   requestAnimationFrame(frame);
 })();
 </script>
